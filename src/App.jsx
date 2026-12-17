@@ -1,5 +1,4 @@
-import { useEffect, useState, useRef, useCallback, useMemo } from "react";
-import Globe from "react-globe.gl";
+import { lazy, Suspense, useEffect, useState, useRef, useCallback, useMemo } from "react";
 import countries from "world-atlas/countries-110m.json";
 import { feature } from "topojson-client";
 import { Header } from "./components/Header";
@@ -7,6 +6,12 @@ import { Footer } from "./components/Footer";
 import { Grid2D } from "./components/Grid2D";
 import { getMarketData } from "./services/api";
 import "./App.css";
+
+// three.js is large; load the globe in its own chunk so the page shell paints first.
+const Globe = lazy(() => import("react-globe.gl"));
+
+const PREFERS_REDUCED_MOTION =
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 // ── Global CSS injected once ──────────────────────────────────────────────────
 if (!document.getElementById("globex-animations")) {
@@ -87,7 +92,7 @@ function Toast({ notifications }) {
     error:   { bg:"rgba(100,15,15,0.95)",border:"#f87171" },
   };
   return (
-    <>
+    <div role="status" aria-live="polite">
       {notifications.map((n, i) => {
         const c = colors[n.type] || colors.info;
         return (
@@ -112,7 +117,7 @@ function Toast({ notifications }) {
           </div>
         );
       })}
-    </>
+    </div>
   );
 }
 
@@ -151,7 +156,9 @@ function DetailPanel({ point, onClose, onFavorite, isFav, getVolatility, getMark
           </div>
         </div>
         <div style={{ display:"flex", gap:6 }}>
-          <button onClick={() => onFavorite(point.country)} style={{
+          <button onClick={() => onFavorite(point.country)}
+            aria-label={isFav ? `Remove ${point.country} from watchlist` : `Add ${point.country} to watchlist`}
+            aria-pressed={isFav} style={{
             background:"none",
             border:`1px solid ${isFav ? "#f0b429" : BORDER}`,
             borderRadius:3, padding:"3px 7px",
@@ -160,7 +167,7 @@ function DetailPanel({ point, onClose, onFavorite, isFav, getVolatility, getMark
           }}>
             {isFav ? "★" : "☆"}
           </button>
-          <button onClick={onClose} style={{
+          <button onClick={onClose} aria-label="Close details" style={{
             background:"none", border:`1px solid ${BORDER}`,
             borderRadius:3, padding:"3px 7px",
             fontSize:11, color:"#3a4a60",
@@ -225,7 +232,7 @@ function DetailPanel({ point, onClose, onFavorite, isFav, getVolatility, getMark
           paddingTop:8,
           borderTop:`1px solid ${BORDER}`,
         }}>
-          📅 Updated: {point.dataDate} {point.dataTime}
+          📅 Fetched (your device time): {point.dataDate} {point.dataTime}
         </div>
       )}
     </div>
@@ -237,6 +244,9 @@ function LeadersPanel({ gainers, losers, onClick }) {
   const BORDER = "rgba(255,255,255,0.06)";
   const Row = ({ item, up }) => (
     <div onClick={() => onClick(item)}
+      role="button" tabIndex={0}
+      aria-label={`${item.country}, ${up?"+":""}${item.change.toFixed(2)}%`}
+      onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(item); } }}
       style={{
         padding:"5px 0", cursor:"pointer",
         borderBottom:`1px solid ${BORDER}`,
@@ -329,6 +339,9 @@ function WatchlistPanel({ items, onClick, onRemove }) {
             cursor:"pointer", transition:"background 0.12s",
           }}
           onClick={() => onClick(item)}
+          role="button" tabIndex={0}
+          aria-label={`Show ${item.country}`}
+          onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(item); } }}
           onMouseEnter={e => e.currentTarget.style.background="rgba(255,255,255,0.03)"}
           onMouseLeave={e => e.currentTarget.style.background="transparent"}
         >
@@ -349,6 +362,7 @@ function WatchlistPanel({ items, onClick, onRemove }) {
             </div>
           </div>
           <button
+            aria-label={`Remove ${item.country} from watchlist`}
             onClick={e => { e.stopPropagation(); onRemove(item.country); }}
             style={{
               background:"none", border:"none",
@@ -375,7 +389,7 @@ function App() {
   const [loading,         setLoading]         = useState(true);
   const [error,           setError]           = useState(null);
   const [selectedPoint,   setSelectedPoint]   = useState(null);
-  const [autoRotate,      setAutoRotate]      = useState(true);
+  const [autoRotate,      setAutoRotate]      = useState(!PREFERS_REDUCED_MOTION);
   const [searchTerm,      setSearchTerm]      = useState("");
   const [showCountryColors,setShowCountryColors]=useState(true);
   const [performanceFilter,setPerformanceFilter]=useState("all");
@@ -597,7 +611,7 @@ const colorMap = useMemo(() => {
         <span style="color:${d.isOpen?"#34d399":"#f87171"}">${d.isOpen?"● OPEN":"○ CLOSED"}</span>
       </div>
       <div style="font-size:8px;color:#2a3a50;border-top:1px solid rgba(255,255,255,0.1);padding-top:6px;margin-top:6px">
-        📅 ${d.dataDate || 'N/A'} ${d.dataTime || ''}
+        📅 Fetched ${d.dataDate || 'N/A'} ${d.dataTime || ''}
       </div>
     </div>
   `, []);
@@ -641,7 +655,7 @@ const colorMap = useMemo(() => {
   );
 
   return (
-    <div style={{ 
+    <main style={{ 
       background: darkMode ? "#060c18" : "#ffffff", 
       width: "100vw", 
       height: "100vh", 
@@ -662,6 +676,7 @@ const colorMap = useMemo(() => {
         volatilityFilter={volatilityFilter}   setVolatilityFilter={setVolatilityFilter}
         searchTerm={searchTerm}     setSearchTerm={setSearchTerm}
         exportToCSV={exportToCSV}
+        points={points}
       />
 
       {/* Footer */}
@@ -669,7 +684,7 @@ const colorMap = useMemo(() => {
 
       {/* ── 3D GLOBE ────────────────────────────────────────────────────── */}
       {viewMode === "3d" && (
-        <div style={{
+        <div role="region" aria-label="Interactive 3D globe of global stock market index moves. Select a marker for details; the same data is available in the 2D view." style={{
           position:"fixed",
           top:    HEADER_H,
           left:   0,
@@ -678,13 +693,14 @@ const colorMap = useMemo(() => {
           overflow:"hidden",
           background:"#000008", // deep space fallback
         }}>
+          <Suspense fallback={null}>
           <Globe
             ref={globeEl}
             width={globeW}
             height={globeH}
               rendererConfig={{ antialias: true, powerPreference: "high-performance" }}
-            globeImageUrl="//unpkg.com/three-globe/example/img/earth-blue-marble.jpg"
-            backgroundImageUrl="//unpkg.com/three-globe/example/img/night-sky.png"
+            globeImageUrl="/earth-blue-marble.jpg"
+            backgroundImageUrl="/night-sky.jpg"
             pointsData={displayedPoints}
             pointColor={d => d.color}
             pointAltitude={0.01}
@@ -709,6 +725,7 @@ const colorMap = useMemo(() => {
             atmosphereColor="#1a5fa8"
             atmosphereAltitude={0.18}
           />
+          </Suspense>
         </div>
       )}
 
@@ -752,7 +769,7 @@ const colorMap = useMemo(() => {
           onRemove={toggleFavorite}
         />
       )}
-    </div>
+    </main>
   );
 }
 

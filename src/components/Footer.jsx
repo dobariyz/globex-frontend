@@ -45,7 +45,15 @@ function SentimentMeter({ points }) {
   const label = SENTIMENT_LABELS[idx];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "4px", padding: "0 16px 0 14px", minWidth: "140px" }}>
+    <div
+      role="meter"
+      aria-label="Market sentiment: average percentage change of loaded markets, scaled 0 to 100"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(score)}
+      aria-valuetext={`${Math.round(score)} of 100, ${label}`}
+      title="Average % change of loaded markets, scaled so 50 = unchanged (score = 50 + 8 × average, limited to 0–100)"
+      style={{ display: "flex", flexDirection: "column", gap: "4px", padding: "0 16px 0 14px", minWidth: "140px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <span style={{ fontSize: "8px", color: "#2a3a50", letterSpacing: "1.5px", fontFamily: "'DM Mono', monospace" }}>
           SENTIMENT
@@ -209,7 +217,6 @@ export function Footer({ points = [], darkMode, handlePointClick }) {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap');
 
         .gx-footer-pulse {
           animation: gx-pulse 2s ease-in-out infinite;
@@ -300,8 +307,8 @@ export function Footer({ points = [], darkMode, handlePointClick }) {
               }}
             />
             <div style={{ display: "flex", flexDirection: "column", gap: "1px" }}>
-              <span style={{ fontSize: "8px", color: "#f87171", letterSpacing: "1.5px" }}>LIVE</span>
-              <span style={{ fontSize: "7px", color: "#2a3a50", letterSpacing: "1px" }}>TICKER</span>
+              <span style={{ fontSize: "8px", color: "#f87171", letterSpacing: "1.5px" }}>TICKER</span>
+              <span style={{ fontSize: "7px", color: "#2a3a50", letterSpacing: "1px" }}>30S REFRESH</span>
             </div>
           </div>
 

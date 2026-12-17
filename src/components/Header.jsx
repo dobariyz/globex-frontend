@@ -1,17 +1,18 @@
 import { useState, useEffect, useRef } from "react";
 
-const TICKER_ITEMS = [
-  { symbol: "SPX", value: "5,243.18", change: "+0.82%", up: true },
-  { symbol: "NIKKEI", value: "38,405.02", change: "+1.14%", up: true },
-  { symbol: "FTSE", value: "8,391.40", change: "-0.23%", up: false },
-  { symbol: "DAX", value: "18,119.60", change: "+0.55%", up: true },
-  { symbol: "HSI", value: "18,963.68", change: "-1.07%", up: false },
-  { symbol: "CAC40", value: "8,002.11", change: "+0.38%", up: true },
-  { symbol: "ASX200", value: "7,839.20", change: "-0.14%", up: false },
-  { symbol: "SENSEX", value: "74,119.49", change: "+0.91%", up: true },
-  { symbol: "TSX", value: "21,956.70", change: "+0.47%", up: true },
-  { symbol: "IBOVESPA", value: "126,940", change: "-0.66%", up: false },
-];
+const PREFERS_REDUCED_MOTION =
+  typeof window !== "undefined" &&
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+// Build ticker tape items from the markets actually loaded by the app.
+function toTickerItems(points = []) {
+  return points.map((p) => ({
+    symbol: p.symbol || p.country,
+    value: p.price != null ? p.price.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "—",
+    change: `${p.change >= 0 ? "+" : ""}${p.change.toFixed(2)}%`,
+    up: p.change >= 0,
+  }));
+}
 
 // Dropdown component
 function Dropdown({ label, options, active, onSelect, accentColor, accentBg }) {
@@ -32,6 +33,8 @@ function Dropdown({ label, options, active, onSelect, accentColor, accentBg }) {
     <div style={{ position: "relative" }} ref={dropdownRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
+        aria-haspopup="true"
+        aria-expanded={isOpen}
         style={{
           padding: "6px 12px",
           fontSize: "10px",
@@ -50,7 +53,7 @@ function Dropdown({ label, options, active, onSelect, accentColor, accentBg }) {
           gap: "6px",
         }}
       >
-        {label} ?
+        {label} ▾
       </button>
       {isOpen && (
         <div
@@ -106,7 +109,7 @@ function Dropdown({ label, options, active, onSelect, accentColor, accentBg }) {
                   }
                 }}
               >
-                {isActive && "? "}{opt.label}
+                {isActive && "✓ "}{opt.label}
               </button>
             );
           })}
@@ -126,6 +129,7 @@ function FilterGroup({ options, active, onSelect, accentColor, accentBg }) {
             key={opt.key}
             onClick={() => onSelect(opt.key)}
             title={opt.title || opt.label}
+            aria-pressed={isActive}
             style={{
               padding: "5px 10px",
               fontSize: "10px",
@@ -216,16 +220,21 @@ export function Header({
   searchTerm,
   setSearchTerm,
   exportToCSV,
+  points = [],
 }) {
   const [tickerPos, setTickerPos] = useState(0);
-  const [liveCount] = useState(Math.floor(Math.random() * 8) + 14);
+  const tickerItems = toTickerItems(points);
+  const itemCountRef = useRef(tickerItems.length);
+  const itemCount = tickerItems.length;
+  useEffect(() => { itemCountRef.current = itemCount; }, [itemCount]);
   const tickerRef = useRef(null);
   const rafRef = useRef(null);
   const posRef = useRef(0);
 
   useEffect(() => {
     const speed = 0.4;
-    const totalWidth = TICKER_ITEMS.length * 160;
+    const totalWidth = itemCountRef.current * 160;
+    if (PREFERS_REDUCED_MOTION) return undefined;
     const step = () => {
       posRef.current -= speed;
       if (posRef.current < -totalWidth) posRef.current = 0;
@@ -245,7 +254,6 @@ export function Header({
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=DM+Mono:wght@400;500&display=swap');
 
         .globex-filter-sep {
           width: 1px;
@@ -375,7 +383,7 @@ export function Header({
                 GLOBEX
               </div>
               <div style={{ fontSize: "8px", color: TEXT_SECONDARY, letterSpacing: "2px", marginTop: "2px" }}>
-                MARKETS � LIVE
+                GLOBAL MARKETS
               </div>
             </div>
           </div>
@@ -398,10 +406,10 @@ export function Header({
               style={{ width: "5px", height: "5px", borderRadius: "50%", background: "#34d399", boxShadow: "0 0 6px #34d399" }}
             />
             <span style={{ fontSize: "9px", color: "#34d399", letterSpacing: "1px", fontWeight: 500 }}>
-              LIVE
+              AUTO-REFRESH
             </span>
             <span style={{ fontSize: "9px", color: TEXT_SECONDARY, letterSpacing: "0.5px" }}>
-              {liveCount} mkts
+              {points.length} mkts
             </span>
           </div>
 
@@ -428,8 +436,8 @@ export function Header({
           {/* VIEW MODE */}
           <div style={{ display: "flex", gap: "3px", flexShrink: 0 }}>
             {[
-              { key: "3d", label: "? 3D" },
-              { key: "2d", label: "� 2D" },
+              { key: "3d", label: "◎ 3D" },
+              { key: "2d", label: "▦ 2D" },
             ].map((v) => (
               <button
                 key={v.key}
@@ -477,8 +485,8 @@ export function Header({
             <FilterGroup
               options={[
                 { key: "all", label: "ALL" },
-                { key: "gainers", label: "? GAIN" },
-                { key: "losers", label: "? LOSS" },
+                { key: "gainers", label: "▲ GAIN" },
+                { key: "losers", label: "▼ LOSS" },
               ]}
               active={performanceFilter}
               onSelect={setPerformanceFilter}
@@ -530,8 +538,8 @@ export function Header({
               label="PERF"
               options={[
                 { key: "all", label: "ALL" },
-                { key: "gainers", label: "? GAIN" },
-                { key: "losers", label: "? LOSS" },
+                { key: "gainers", label: "▲ GAIN" },
+                { key: "losers", label: "▼ LOSS" },
               ]}
               active={performanceFilter}
               onSelect={setPerformanceFilter}
@@ -578,6 +586,7 @@ export function Header({
             </svg>
             <input
               type="text"
+              aria-label="Search markets by country or index name"
               placeholder="Search..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -595,6 +604,7 @@ export function Header({
             {searchTerm && (
               <button
                 onClick={() => setSearchTerm("")}
+                aria-label="Clear search"
                 style={{
                   background: "none",
                   border: "none",
@@ -605,7 +615,7 @@ export function Header({
                   lineHeight: 1,
                 }}
               >
-                �
+                ×
               </button>
             )}
           </div>
@@ -638,6 +648,7 @@ export function Header({
           <button
             onClick={() => setDarkMode(!darkMode)}
             title={darkMode ? "Light mode" : "Dark mode"}
+            aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
             style={{
               width: "32px",
               height: "32px",
@@ -662,7 +673,7 @@ export function Header({
               e.currentTarget.style.color = TEXT_SECONDARY;
             }}
           >
-            {darkMode ? "?" : "?"}
+            {darkMode ? "☀" : "☾"}
           </button>
         </div>
 
@@ -712,7 +723,7 @@ export function Header({
               willChange: "transform",
             }}
           >
-            {[...TICKER_ITEMS, ...TICKER_ITEMS, ...TICKER_ITEMS].map((item, i) => (
+            {[...tickerItems, ...tickerItems, ...tickerItems].map((item, i) => (
               <span
                 key={i}
                 className="globex-ticker-item"

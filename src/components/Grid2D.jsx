@@ -347,7 +347,6 @@ export function Grid2D({
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap');
         .gx2-country { transition: opacity 0.12s, filter 0.12s, fill 0.3s, stroke 0.3s; }
         .gx2-country:hover { opacity:1!important; filter:brightness(1.65)!important; }
         .gx2-inner { transition: transform 0.6s cubic-bezier(0.4,0,0.2,1); }
