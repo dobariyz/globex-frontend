@@ -6,8 +6,6 @@ import { Footer } from "./components/Footer";
 import { Grid2D } from "./components/Grid2D";
 import { getMarketData } from "./services/api";
 import { MarketLoader } from "@/components/MarketLoader";
-import earthAsset from "@/assets/earth-blue-marble.jpg.asset.json";
-import nightSkyAsset from "@/assets/night-sky.jpg.asset.json";
 
 // three.js is large; load the globe in its own chunk so the page shell paints first.
 const Globe = lazy(() => import("react-globe.gl"));
@@ -256,7 +254,7 @@ function DetailPanel({ point, onClose, onFavorite, onShare, isFav, getVolatility
           paddingTop:8,
           borderTop:`1px solid ${BORDER}`,
         }}>
-          📅 Fetched (your device time): {point.dataDate} {point.dataTime}
+          📅 Saved by API: {point.dataDate} {point.dataTime}
         </div>
       )}
     </div>
@@ -564,9 +562,6 @@ const colorMap = useMemo(() => {
       const data = await getMarketData();
       if (!data?.length) { setError("No market data"); setFetchFailed(true); setLoading(false); return; }
 
-      const now = new Date();
-      const dateStr = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' });
-      const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       const mapped = data.map(item => ({
         lat:         item.latitude,
         lng:         item.longitude,
@@ -577,13 +572,14 @@ const colorMap = useMemo(() => {
         countryCode: item.countryCode,
         index:       item.indexName,
         symbol:      item.indexCode,
+          quoteSourceType: item.quoteSourceType || "ETF proxy",
         change:      item.percentChange ?? 0,
         price:       item.currentPrice,
         open:        item.openPrice,
         isOpen:      item.isMarketOpen,
         region:      getRegion(item.countryName),
-        dataDate:    dateStr,
-        dataTime:    timeStr,
+          dataDate:    item.timestamp?.replace("T", " ").slice(0, 10) || "",
+          dataTime:    item.timestamp?.replace("T", " ").slice(11, 19) || "",
       }));
 
       setPoints(mapped);
@@ -794,8 +790,8 @@ const colorMap = useMemo(() => {
             width={globeW}
             height={globeH}
               rendererConfig={{ antialias: true, powerPreference: "high-performance" }}
-            globeImageUrl={earthAsset.url}
-            backgroundImageUrl={nightSkyAsset.url}
+            globeImageUrl="/earth-blue-marble.jpg"
+            backgroundImageUrl="/night-sky.jpg"
             pointsData={displayedPoints}
             pointColor={d => d.color}
             pointAltitude={0.01}

@@ -10,6 +10,7 @@ const marketSchema = z.object({
   countryCode: z.string().nullish(),
   indexName: z.string().nullish(),
   indexCode: z.string().nullish(),
+  quoteSourceType: z.string().nullish(),
   latitude: z.number(),
   longitude: z.number(),
   percentChange: z.number().nullish(),
