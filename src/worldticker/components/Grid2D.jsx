@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef } from "react";
+import { sortMarkets } from "../lib/market-utils";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const W = 1200, H = 600;
@@ -241,6 +242,127 @@ function FlowArc({ from, to, color }) {
   );
 }
 
+// ── Sortable market list ──────────────────────────────────────────────────────
+const SORTS = [
+  { key: "gainers", label: "▲ TOP",    name: "Sort by biggest gain" },
+  { key: "losers",  label: "▼ BOTTOM", name: "Sort by biggest loss" },
+  { key: "name",    label: "A–Z",      name: "Sort by country name" },
+  { key: "region",  label: "REGION",   name: "Group by region" },
+];
+
+function MarketList({ points, favorites, toggleFavorite, onPick, selectedCountry, THEME }) {
+  const [sortKey, setSortKey] = useState("gainers");
+  const sorted = useMemo(() => sortMarkets(points, sortKey), [points, sortKey]);
+  let lastRegion = null;
+
+  return (
+    <div style={{
+      flex: 1, minHeight: 0, display: "flex", flexDirection: "column",
+      background: THEME.PANEL_BG, border: `1px solid ${THEME.BORDER}`, borderRadius: 4,
+      fontFamily: "'DM Mono',monospace", pointerEvents: "auto",
+      textAlign: "left", lineHeight: 1.35,
+      transition: "background 0.3s, border-color 0.3s",
+    }}>
+      <div style={{ padding: "10px 10px 8px", borderBottom: `1px solid ${THEME.BORDER}`, flexShrink: 0 }}>
+        <div style={{ fontSize: "7px", color: THEME.TEXT_MUTED, letterSpacing: "1.5px", marginBottom: 7 }}>
+          MARKETS · {points.length}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 3 }}>
+          {SORTS.map(({ key, label, name }) => (
+            <button key={key} className="gx2-btn"
+              onClick={() => setSortKey(key)}
+              aria-label={name}
+              aria-pressed={sortKey === key}
+              style={{
+                padding: "5px 6px", fontSize: "9px", letterSpacing: "0.8px",
+                background: sortKey === key ? "rgba(0,212,255,0.07)" : "transparent",
+                border: `1px solid ${sortKey === key ? "rgba(0,212,255,0.3)" : THEME.BORDER}`,
+                borderRadius: 3,
+                color: sortKey === key ? "#00d4ff" : THEME.TEXT_SECONDARY,
+                fontWeight: sortKey === key ? 700 : 400,
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div style={{ overflowY: "auto", flex: 1, minHeight: 0 }}>
+        {sorted.length === 0 && (
+          <div style={{ padding: 14, fontSize: "10px", color: THEME.TEXT_SECONDARY }}>
+            No markets match these filters.
+          </div>
+        )}
+        {sorted.map((p) => {
+          const isUp = p.change >= 0;
+          const isSel = selectedCountry === p.country;
+          const isFav = favorites.includes(p.country);
+          const showRegion = sortKey === "region" && p.region !== lastRegion;
+          lastRegion = p.region;
+          return (
+            <div key={p.country}>
+              {showRegion && (
+                <div style={{
+                  padding: "7px 10px 4px", fontSize: "7px", letterSpacing: "1.5px",
+                  color: "#f0b429", textTransform: "uppercase",
+                }}>
+                  {p.region}
+                </div>
+              )}
+              <div style={{
+                display: "flex", alignItems: "center", gap: 6,
+                borderBottom: `1px solid ${THEME.BORDER}`,
+                borderLeft: `2px solid ${isSel ? "#00d4ff" : "transparent"}`,
+                background: isSel ? "rgba(0,212,255,0.06)" : "transparent",
+              }}>
+                <button
+                  onClick={() => onPick(p)}
+                  aria-label={`${p.country}, ${isUp ? "+" : ""}${p.change.toFixed(2)}%`}
+                  style={{
+                    flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8,
+                    padding: "7px 0 7px 8px", background: "none", border: "none",
+                    cursor: "pointer", textAlign: "left", fontFamily: "'DM Mono',monospace",
+                  }}
+                >
+                  <span style={{
+                    width: 5, height: 5, borderRadius: "50%", flexShrink: 0,
+                    background: p.isOpen ? "#34d399" : THEME.TEXT_SECONDARY,
+                  }}/>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{
+                      display: "block", fontSize: "10px", color: THEME.TEXT_PRIMARY,
+                      whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+                    }}>{p.country}</span>
+                    <span style={{
+                      display: "block", fontSize: "8px", color: THEME.TEXT_SECONDARY,
+                      whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+                    }}>{p.index || p.symbol}</span>
+                  </span>
+                  <span style={{ fontSize: "11px", fontWeight: 700, color: isUp ? "#34d399" : "#f87171", flexShrink: 0 }}>
+                    {isUp ? "+" : ""}{p.change.toFixed(2)}%
+                  </span>
+                </button>
+                <button
+                  onClick={() => toggleFavorite(p.country)}
+                  aria-label={isFav ? `Remove ${p.country} from watchlist` : `Add ${p.country} to watchlist`}
+                  aria-pressed={isFav}
+                  style={{
+                    background: "none", border: "none", cursor: "pointer", flexShrink: 0,
+                    padding: "6px 8px", fontSize: "12px", lineHeight: 1,
+                    color: isFav ? "#f0b429" : THEME.TEXT_SECONDARY,
+                  }}
+                >
+                  {isFav ? "★" : "☆"}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // ── Main component ────────────────────────────────────────────────────────────
 export function Grid2D({
   displayedPoints,
@@ -250,12 +372,17 @@ export function Grid2D({
   toggleFavorite,
   favorites,
   countriesGeoJson,
+  selectedCountry = null,
+  width = 1920,
 }) {
+  const compact = width < 900;
+  const [showControls, setShowControls] = useState(false);
+  const [showList,     setShowList]     = useState(false);
+  const [showKey,      setShowKey]      = useState(false);
   const [hoveredGeoName, setHoveredGeoName] = useState(null);
   const [mousePos,       setMousePos]       = useState({ x: 0, y: 0 });
   const [activeView,     setActiveView]     = useState("global");
   const [showArcs,       setShowArcs]       = useState(true);
-  const [selectedName,   setSelectedName]   = useState(null);
   const [mapMode,        setMapMode]        = useState("filled"); // NEW: filled, outline, hybrid
   const [dragOffset,     setDragOffset]     = useState({ x: 0, y: 0 });
   const [isDragging,     setIsDragging]     = useState(false);
@@ -318,7 +445,7 @@ export function Grid2D({
   };
 
   const handleMouseDown = (e) => {
-    if (e.button !== 0) return; // left click only
+    if (e.pointerType === "mouse" && e.button !== 0) return; // left click only
     setIsDragging(true);
     dragStart.current = { x: e.clientX, y: e.clientY };
     dragOffsetStart.current = { ...dragOffset };
@@ -366,12 +493,13 @@ export function Grid2D({
         {/* SVG map */}
         <div
           ref={containerRef}
-          onMouseMove={handleMouseMove}
-          onMouseDown={handleMouseDown}
-          onMouseUp={handleMouseUp}
-          onMouseLeave={handleMouseUp}
+          onPointerMove={handleMouseMove}
+          onPointerDown={handleMouseDown}
+          onPointerUp={handleMouseUp}
+          onPointerCancel={handleMouseUp}
+          onPointerLeave={handleMouseUp}
           style={{
-            width:"100%", height:"100%", position:"relative",
+            width:"100%", height:"100%", position:"relative", touchAction:"none",
             cursor: isDragging ? "grabbing" : "grab",
           }}
         >
@@ -408,7 +536,7 @@ export function Grid2D({
                 const data    = countryDataMap[geoName];
                 const path    = geoToPath(feat.geometry);
                 const isHov   = hoveredGeoName === geoName;
-                const isSel   = selectedName   === geoName;
+                const isSel   = !!data && data.country === selectedCountry;
 
                 // Map mode logic
                 let countryFill, countryOpacity;
@@ -435,7 +563,6 @@ export function Grid2D({
                     style={{ cursor: data ? "pointer" : "default" }}
                     onClick={() => {
                       if (!data) return;
-                      setSelectedName(geoName);
                       handlePointClick(data);
                     }}
                     onMouseEnter={() => setHoveredGeoName(geoName)}
@@ -460,7 +587,7 @@ export function Grid2D({
                 if (!c) return null;
                 const [px,py] = project(c[0],c[1]);
                 const isUp  = p.change >= 0;
-                const isSel = selectedName && countryDataMap[selectedName]?.country === p.country;
+                const isSel = selectedCountry === p.country;
                 const r     = Math.max(2.5, Math.min(7, 2.5 + Math.abs(p.change) * 0.9));
                 const col   = isUp ? "#34d399" : "#f87171";
 
@@ -471,7 +598,7 @@ export function Grid2D({
                 return (
                   <g key={p.country}
                     style={{ cursor:"pointer" }}
-                    onClick={() => { setSelectedName(geoKey); handlePointClick(p); }}
+                    onClick={() => handlePointClick(p)}
                     onMouseEnter={() => setHoveredGeoName(geoKey)}
                     onMouseLeave={() => setHoveredGeoName(null)}
                   >
@@ -493,7 +620,26 @@ export function Grid2D({
         <div style={{
           position:"absolute", top:16, left:16,
           display:"flex", flexDirection:"column", gap:8, zIndex:200,
+          maxHeight:"calc(100% - 32px)", overflowY:"auto",
         }}>
+          {compact && (
+            <button
+              className="gx2-btn"
+              onClick={() => { setShowControls(v => !v); setShowList(false); }}
+              aria-expanded={showControls}
+              style={{
+                padding:"8px 12px", fontSize:"10px", letterSpacing:"1px",
+                background: THEME.PANEL_BG,
+                border:`1px solid ${showControls ? "rgba(0,212,255,0.35)" : THEME.BORDER}`,
+                borderRadius:4,
+                color: showControls ? "#00d4ff" : THEME.TEXT_PRIMARY,
+                textTransform:"uppercase", alignSelf:"flex-start",
+              }}
+            >
+              ⚙ MAP OPTIONS
+            </button>
+          )}
+          {(!compact || showControls) && (<>
           {/* Day / Night toggle */}
           <div style={{
             padding:"8px 12px",
@@ -592,15 +738,44 @@ export function Grid2D({
               </button>
             ))}
           </div>
+          </>)}
         </div>
 
-        {/* ── LEGEND — top right ──────────────────────────────────────────── */}
+        {/* ── LIST TOGGLE (small screens) ─────────────────────────────────── */}
+        {compact && (
+          <button
+            className="gx2-btn"
+            onClick={() => { setShowList(v => !v); setShowControls(false); }}
+            aria-expanded={showList}
+            style={{
+              position:"absolute", top:16, right:16, zIndex:210,
+              padding:"8px 12px", fontSize:"10px", letterSpacing:"1px",
+              background: THEME.PANEL_BG,
+              border:`1px solid ${showList ? "rgba(0,212,255,0.35)" : THEME.BORDER}`,
+              borderRadius:4,
+              color: showList ? "#00d4ff" : THEME.TEXT_PRIMARY,
+              textTransform:"uppercase",
+            }}
+          >
+            ☰ MARKET LIST
+          </button>
+        )}
+
+        {/* ── RIGHT COLUMN — legend + sortable market list ─────────────────── */}
+        {(!compact || showList) && (
         <div style={{
-          position:"absolute", top:16, right:16,
+          position:"absolute", top: compact ? 58 : 16, right:16, bottom:16,
+          width: compact ? Math.min(280, width - 32) : 236,
+          display:"flex", flexDirection:"column", gap:8,
+          zIndex:200, pointerEvents:"none",
+        }}>
+        {!compact && (
+        <div style={{
+          flexShrink:0, pointerEvents:"auto",
           background: THEME.PANEL_BG,
           border:`1px solid ${THEME.BORDER}`,
           borderRadius:4, padding:12,
-          minWidth:165,
+          minWidth:165, lineHeight:1.35,
           fontFamily:"'DM Mono',monospace",
           zIndex:200,
           transition: "background 0.3s, border-color 0.3s",
@@ -618,7 +793,19 @@ export function Grid2D({
           }}>
             <span>≤ −5%</span><span>0</span><span>≥ +5%</span>
           </div>
-          {[
+          <button
+            className="gx2-btn"
+            onClick={() => setShowKey(v => !v)}
+            aria-expanded={showKey}
+            style={{
+              width:"100%", padding:"5px 8px", fontSize:"9px", letterSpacing:"1px",
+              background:"transparent", border:`1px solid ${THEME.BORDER}`, borderRadius:3,
+              color: THEME.TEXT_SECONDARY, textTransform:"uppercase", marginBottom: showKey ? 10 : 0,
+            }}
+          >
+            {showKey ? "▴ HIDE COLOUR KEY" : "▾ SHOW COLOUR KEY"}
+          </button>
+          {showKey && [
             { color:"#065f46", label:"Strong gain   ≥ +5%" },
             { color:"#34d399", label:"Gain  +0.5% → +5%"  },
             { color:"#6ee7b7", label:"Minor gain    +0.2% → +0.5%" },
@@ -652,6 +839,17 @@ export function Grid2D({
             ))}
           </div>
         </div>
+        )}
+        <MarketList
+          points={displayedPoints}
+          favorites={favorites}
+          toggleFavorite={toggleFavorite}
+          onPick={(p) => { if (compact) setShowList(false); handlePointClick(p); }}
+          selectedCountry={selectedCountry}
+          THEME={THEME}
+        />
+        </div>
+        )}
       </div>
     </>
   );

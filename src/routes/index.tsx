@@ -1,10 +1,14 @@
-import { createFileRoute, ClientOnly } from "@tanstack/react-router";
-import { lazy, Suspense } from "react";
+import { createFileRoute, ClientOnly, stripSearchParams } from "@tanstack/react-router";
+import { lazy, Suspense, useCallback } from "react";
+
+import { MarketLoader } from "@/components/MarketLoader";
+import { marketSearchDefaults, marketSearchSchema, type MarketSearch } from "@/worldticker/search";
 
 // Global styles carried over from the original site, in their original order.
 import "@/worldticker/index.css";
 import "@/worldticker/App.css";
 import "@/worldticker/seo.css";
+import "@/worldticker/loader.css";
 
 // The market screen uses the browser directly (window size, saved watchlist, WebGL globe),
 // so it is loaded only in the browser.
@@ -43,6 +47,9 @@ const NOSCRIPT_CSS =
   ".wt-sr-only{position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;white-space:normal;padding:24px;max-width:46rem;color:#c8d8f0;font:16px/1.6 system-ui,sans-serif;text-align:left}body{background:#060c18;overflow:auto}";
 
 export const Route = createFileRoute("/")({
+  // View, filters, search text and the selected market live in the address so a view can be shared.
+  validateSearch: marketSearchSchema,
+  search: { middlewares: [stripSearchParams(marketSearchDefaults)] },
   head: () => ({
     meta: [
       { title: TITLE },
@@ -63,18 +70,23 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-function LoadingShell() {
-  return <div style={{ width: "100vw", height: "100vh", background: "#060c18" }} />;
-}
-
 function Index() {
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const onSearchChange = useCallback(
+    (patch: Partial<MarketSearch>) => {
+      void navigate({ to: ".", search: (prev) => ({ ...prev, ...patch }), replace: true });
+    },
+    [navigate],
+  );
+
   return (
     <>
       {/* id="root" keeps the original site's global styles applying exactly as before. */}
       <div id="root">
-        <ClientOnly fallback={<LoadingShell />}>
-          <Suspense fallback={<LoadingShell />}>
-            <WorldTickerApp />
+        <ClientOnly fallback={<MarketLoader />}>
+          <Suspense fallback={<MarketLoader />}>
+            <WorldTickerApp search={search} onSearchChange={onSearchChange} />
           </Suspense>
         </ClientOnly>
       </div>

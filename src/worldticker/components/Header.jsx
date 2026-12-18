@@ -1,8 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-
-const PREFERS_REDUCED_MOTION =
-  typeof window !== "undefined" &&
-  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+import { getFreshness, formatAge } from "../lib/market-utils";
 
 // Build ticker tape items from the markets actually loaded by the app.
 function toTickerItems(points = []) {
@@ -14,114 +11,9 @@ function toTickerItems(points = []) {
   }));
 }
 
-// Dropdown component
-function Dropdown({ label, options, active, onSelect, accentColor, accentBg }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const dropdownRef = useRef(null);
-
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setIsOpen(false);
-      }
-    };
-    if (isOpen) document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isOpen]);
-
-  return (
-    <div style={{ position: "relative" }} ref={dropdownRef}>
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        aria-haspopup="true"
-        aria-expanded={isOpen}
-        style={{
-          padding: "6px 12px",
-          fontSize: "10px",
-          fontFamily: "'DM Mono', monospace",
-          letterSpacing: "0.5px",
-          textTransform: "uppercase",
-          borderRadius: "3px",
-          border: `1px solid rgba(255,255,255,0.06)`,
-          background: "rgba(255,255,255,0.02)",
-          color: "#5a6a85",
-          cursor: "pointer",
-          transition: "all 0.15s ease",
-          whiteSpace: "nowrap",
-          display: "flex",
-          alignItems: "center",
-          gap: "6px",
-        }}
-      >
-        {label} ▾
-      </button>
-      {isOpen && (
-        <div
-          style={{
-            position: "absolute",
-            top: "100%",
-            left: 0,
-            marginTop: "4px",
-            background: "rgba(7,13,26,0.98)",
-            border: "1px solid rgba(255,255,255,0.1)",
-            borderRadius: "4px",
-            minWidth: "120px",
-            zIndex: 2000,
-            boxShadow: "0 8px 24px rgba(0,0,0,0.5)",
-            backdropFilter: "blur(4px)",
-          }}
-        >
-          {options.map((opt) => {
-            const isActive = active === opt.key;
-            return (
-              <button
-                key={opt.key}
-                onClick={() => {
-                  onSelect(opt.key);
-                  setIsOpen(false);
-                }}
-                style={{
-                  display: "block",
-                  width: "100%",
-                  padding: "10px 12px",
-                  fontSize: "10px",
-                  fontFamily: "'DM Mono', monospace",
-                  letterSpacing: "0.5px",
-                  textTransform: "uppercase",
-                  border: "none",
-                  background: isActive ? accentBg : "transparent",
-                  color: isActive ? accentColor : "#5a6a85",
-                  cursor: "pointer",
-                  textAlign: "left",
-                  transition: "all 0.15s ease",
-                  borderBottom: "1px solid rgba(255,255,255,0.05)",
-                }}
-                onMouseEnter={(e) => {
-                  if (!isActive) {
-                    e.currentTarget.style.background = "rgba(255,255,255,0.04)";
-                    e.currentTarget.style.color = "#8a9ab5";
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (!isActive) {
-                    e.currentTarget.style.background = "transparent";
-                    e.currentTarget.style.color = "#5a6a85";
-                  }
-                }}
-              >
-                {isActive && "✓ "}{opt.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function FilterGroup({ options, active, onSelect, accentColor, accentBg }) {
   return (
-    <div style={{ display: "flex", gap: "3px" }}>
+    <div style={{ display: "flex", gap: "3px", flexWrap: "wrap" }}>
       {options.map((opt) => {
         const isActive = active === opt.key;
         return (
@@ -204,6 +96,106 @@ function LiveClock({ offset, label, color }) {
   );
 }
 
+const FILTER_SETS = [
+  {
+    id: "market",
+    title: "Markets",
+    options: [
+      { key: "all", label: "ALL" },
+      { key: "active", label: "OPEN" },
+      { key: "movers", label: "MOVERS" },
+    ],
+    accentColor: "#a78bfa",
+    accentBg: "rgba(167,139,250,0.1)",
+  },
+  {
+    id: "region",
+    title: "Region",
+    options: [
+      { key: "all", label: "GLOBAL" },
+      { key: "americas", label: "AMR" },
+      { key: "europe", label: "EUR" },
+      { key: "asia", label: "ASI" },
+    ],
+    accentColor: "#f0b429",
+    accentBg: "rgba(240,180,41,0.08)",
+  },
+  {
+    id: "perf",
+    title: "Performance",
+    options: [
+      { key: "all", label: "ALL" },
+      { key: "gainers", label: "▲ GAIN" },
+      { key: "losers", label: "▼ LOSS" },
+    ],
+    accentColor: "#34d399",
+    accentBg: "rgba(52,211,153,0.08)",
+  },
+  {
+    id: "vol",
+    title: "Volatility",
+    options: [
+      { key: "all", label: "VOL", panelLabel: "ALL" },
+      { key: "high", label: "HIGH" },
+      { key: "low", label: "LOW" },
+    ],
+    accentColor: "#f87171",
+    accentBg: "rgba(248,113,113,0.08)",
+  },
+];
+
+// Re-renders only itself every few seconds to keep the "updated … ago" text current.
+function FreshnessBadge({ lastUpdated, fetchFailed, count, short, textSecondary }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(id);
+  }, []);
+  const { state, ageSeconds } = getFreshness(lastUpdated, Math.max(now, lastUpdated ?? 0), fetchFailed);
+  const delayed = state === "delayed";
+  const color = delayed ? "#f0b429" : "#34d399";
+  const age = formatAge(ageSeconds);
+  return (
+    <div
+      role="status"
+      title={
+        delayed
+          ? `Prices could not be refreshed. Showing the last data received, ${age}.`
+          : `Prices refresh every 30 seconds. Last received ${age}.`
+      }
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "6px",
+        padding: "4px 8px",
+        background: delayed ? "rgba(240,180,41,0.08)" : "rgba(52,211,153,0.06)",
+        border: `1px solid ${delayed ? "rgba(240,180,41,0.3)" : "rgba(52,211,153,0.15)"}`,
+        borderRadius: "3px",
+        flexShrink: 0,
+        whiteSpace: "nowrap",
+      }}
+    >
+      <div
+        className={delayed ? undefined : "globex-pulse"}
+        style={{ width: "5px", height: "5px", borderRadius: "50%", background: color, boxShadow: `0 0 6px ${color}` }}
+      />
+      <span style={{ fontSize: "9px", color, letterSpacing: "1px", fontWeight: 500 }}>
+        {delayed ? "DELAYED" : "LIVE"}
+      </span>
+      {(!short || delayed) && (
+        <span style={{ fontSize: "9px", color: delayed ? color : textSecondary, letterSpacing: "0.5px" }}>
+          {delayed ? `last update ${age}` : `updated ${age}`}
+        </span>
+      )}
+      {!short && (
+        <span style={{ fontSize: "9px", color: textSecondary, letterSpacing: "0.5px" }}>
+          · {count} mkts
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function Header({
   darkMode,
   setDarkMode,
@@ -220,30 +212,47 @@ export function Header({
   searchTerm,
   setSearchTerm,
   exportToCSV,
+  onShare,
+  lastUpdated = null,
+  fetchFailed = false,
+  width = 1920,
   points = [],
 }) {
-  const [tickerPos, setTickerPos] = useState(0);
   const tickerItems = toTickerItems(points);
-  const itemCountRef = useRef(tickerItems.length);
-  const itemCount = tickerItems.length;
-  useEffect(() => { itemCountRef.current = itemCount; }, [itemCount]);
-  const tickerRef = useRef(null);
-  const rafRef = useRef(null);
-  const posRef = useRef(0);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const panelRef = useRef(null);
+
+  // Layout tiers: everything inline on very wide screens, a filters panel below that,
+  // and search / export / share move into the panel on small screens.
+  const showClocks = width >= 2060;
+  const inlineFilters = width >= 1780;
+  const compact = width < 900;
+  const tiny = width < 480;
 
   useEffect(() => {
-    const speed = 0.4;
-    const totalWidth = itemCountRef.current * 160;
-    if (PREFERS_REDUCED_MOTION) return undefined;
-    const step = () => {
-      posRef.current -= speed;
-      if (posRef.current < -totalWidth) posRef.current = 0;
-      setTickerPos(posRef.current);
-      rafRef.current = requestAnimationFrame(step);
+    if (!panelOpen) return undefined;
+    const onDown = (e) => {
+      if (panelRef.current && !panelRef.current.contains(e.target)) setPanelOpen(false);
     };
-    rafRef.current = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafRef.current);
-  }, []);
+    const onKey = (e) => { if (e.key === "Escape") setPanelOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [panelOpen]);
+
+  useEffect(() => { if (inlineFilters) setPanelOpen(false); }, [inlineFilters]);
+
+  const filterValues = { market: marketMode, region: regionFilter, perf: performanceFilter, vol: volatilityFilter };
+  const filterSetters = { market: setMarketMode, region: setRegionFilter, perf: setPerformanceFilter, vol: setVolatilityFilter };
+  const activeCount =
+    FILTER_SETS.filter((f) => filterValues[f.id] !== "all").length + (compact && searchTerm ? 1 : 0);
+  const resetFilters = () => {
+    FILTER_SETS.forEach((f) => filterSetters[f.id]("all"));
+    setSearchTerm("");
+  };
 
   // Theme colors based on dark mode
   const BG = darkMode ? "#070d1a" : "#f5f5f5";
@@ -251,10 +260,88 @@ export function Header({
   const TEXT_PRIMARY = darkMode ? "#c8d8f0" : "#1a1a1a";
   const TEXT_SECONDARY = darkMode ? "#5a6a85" : "#666666";
 
+  const barButton = {
+    padding: "6px 12px",
+    fontSize: "10px",
+    fontFamily: "'DM Mono', monospace",
+    letterSpacing: "0.5px",
+    textTransform: "uppercase",
+    borderRadius: "3px",
+    border: `1px solid ${BORDER}`,
+    background: "rgba(255,255,255,0.02)",
+    color: TEXT_SECONDARY,
+    cursor: "pointer",
+    transition: "all 0.2s ease",
+    whiteSpace: "nowrap",
+    flexShrink: 0,
+  };
+
+  const searchBox = (
+    <div
+      className="globex-search"
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "8px",
+        padding: compact ? "9px 12px" : "6px 12px",
+        background: "rgba(255,255,255,0.02)",
+        border: `1px solid ${BORDER}`,
+        borderRadius: "4px",
+        flex: compact ? "none" : "0 1 190px",
+        minWidth: compact ? 0 : "110px",
+        transition: "border-color 0.2s",
+      }}
+      onFocusCapture={(e) => (e.currentTarget.style.borderColor = "rgba(0,212,255,0.3)")}
+      onBlurCapture={(e) => (e.currentTarget.style.borderColor = BORDER)}
+    >
+      <svg width="12" height="12" viewBox="0 0 16 16" fill="none" style={{ flexShrink: 0 }}>
+        <circle cx="6.5" cy="6.5" r="5" stroke={TEXT_SECONDARY} strokeWidth="1.5" />
+        <line x1="10.5" y1="10.5" x2="14" y2="14" stroke={TEXT_SECONDARY} strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+      <input
+        type="text"
+        aria-label="Search markets by country or index name"
+        placeholder="Search..."
+        value={searchTerm}
+        onChange={(e) => setSearchTerm(e.target.value)}
+        style={{
+          background: "transparent",
+          border: "none",
+          outline: "none",
+          color: TEXT_PRIMARY,
+          fontSize: compact ? "16px" : "11px",
+          fontFamily: "'DM Mono', monospace",
+          letterSpacing: "0.3px",
+          width: "100%",
+          minWidth: 0,
+        }}
+      />
+      {searchTerm && (
+        <button
+          onClick={() => setSearchTerm("")}
+          aria-label="Clear search"
+          style={{ background: "none", border: "none", color: TEXT_SECONDARY, cursor: "pointer", fontSize: "14px", padding: 0, lineHeight: 1 }}
+        >
+          ×
+        </button>
+      )}
+    </div>
+  );
+
+  const shareButton = (
+    <button onClick={onShare} className="globex-csv-btn" title="Copy a link to this exact view" style={barButton}>
+      ⤴ Share
+    </button>
+  );
+  const csvButton = (
+    <button onClick={exportToCSV} className="globex-csv-btn" title="Export visible data to CSV" style={barButton}>
+      ↓ CSV
+    </button>
+  );
+
   return (
     <>
       <style>{`
-
         .globex-filter-sep {
           width: 1px;
           height: 20px;
@@ -289,28 +376,18 @@ export function Header({
           50% { opacity: 0.5; transform: scale(1.4); }
         }
 
-        .globex-ticker-item:not(:last-child)::after {
-          content: '�';
-          margin: 0 18px;
-          color: rgba(255,255,255,0.1);
-        }
-
         .globex-csv-btn:hover {
           background: rgba(0, 212, 255, 0.08) !important;
           border-color: rgba(0, 212, 255, 0.3) !important;
           color: #00d4ff !important;
         }
 
-        @media (max-width: 1400px) {
-          .globex-world-clocks {
-            display: none !important;
-          }
+        .globex-panel {
+          animation: globex-panel-in 0.16s ease;
         }
-
-        @media (max-width: 1200px) {
-          .globex-filters-inline {
-            display: none !important;
-          }
+        @keyframes globex-panel-in {
+          from { opacity: 0; transform: translateY(-6px); }
+          to { opacity: 1; transform: translateY(0); }
         }
       `}</style>
 
@@ -332,14 +409,14 @@ export function Header({
             height: "62px",
             display: "flex",
             alignItems: "center",
-            padding: "0 20px",
-            gap: "16px",
+            padding: compact ? "0 12px" : "0 20px",
+            gap: compact ? "8px" : "16px",
             boxShadow: "0 1px 24px rgba(0,0,0,0.6)",
           }}
         >
           {/* LOGO */}
           <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: "fit-content" }}>
-            {/* Animated globe icon */}
+            {width >= 380 && (
             <div style={{ position: "relative", width: "30px", height: "30px" }}>
               <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
                 <circle cx="15" cy="15" r="13" stroke="#00d4ff" strokeWidth="1" opacity="0.3" />
@@ -365,6 +442,7 @@ export function Header({
                 }}
               />
             </div>
+            )}
             <div>
               <div
                 style={{
@@ -388,62 +466,52 @@ export function Header({
             </div>
           </div>
 
-          {/* LIVE indicator */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "5px",
-              padding: "4px 8px",
-              background: "rgba(52,211,153,0.06)",
-              border: "1px solid rgba(52,211,153,0.15)",
-              borderRadius: "3px",
-              flexShrink: 0,
-            }}
-          >
-            <div
-              className="globex-pulse"
-              style={{ width: "5px", height: "5px", borderRadius: "50%", background: "#34d399", boxShadow: "0 0 6px #34d399" }}
+          {/* DATA FRESHNESS */}
+          {!tiny && (
+            <FreshnessBadge
+              lastUpdated={lastUpdated}
+              fetchFailed={fetchFailed}
+              count={points.length}
+              short={width < 1100}
+              textSecondary={TEXT_SECONDARY}
             />
-            <span style={{ fontSize: "9px", color: "#34d399", letterSpacing: "1px", fontWeight: 500 }}>
-              AUTO-REFRESH
-            </span>
-            <span style={{ fontSize: "9px", color: TEXT_SECONDARY, letterSpacing: "0.5px" }}>
-              {points.length} mkts
-            </span>
-          </div>
+          )}
 
-          {/* WORLD CLOCKS - Hidden on smaller screens */}
-          <div
-            className="globex-world-clocks"
-            style={{
-              display: "flex",
-              gap: "14px",
-              padding: "6px 12px",
-              background: "rgba(255,255,255,0.02)",
-              border: `1px solid ${BORDER}`,
-              borderRadius: "4px",
-              flexShrink: 0,
-            }}
-          >
-            {MARKET_ZONES.map((z) => (
-              <LiveClock key={z.label} label={z.label} offset={z.offset} color={z.color} />
-            ))}
-          </div>
+          {/* WORLD CLOCKS - very wide screens only */}
+          {showClocks && (
+            <div
+              style={{
+                display: "flex",
+                gap: "14px",
+                padding: "6px 12px",
+                background: "rgba(255,255,255,0.02)",
+                border: `1px solid ${BORDER}`,
+                borderRadius: "4px",
+                flexShrink: 0,
+              }}
+            >
+              {MARKET_ZONES.map((z) => (
+                <LiveClock key={z.label} label={z.label} offset={z.offset} color={z.color} />
+              ))}
+            </div>
+          )}
 
-          <div className="globex-filter-sep" />
+          {!compact && <div className="globex-filter-sep" />}
 
           {/* VIEW MODE */}
           <div style={{ display: "flex", gap: "3px", flexShrink: 0 }}>
             {[
-              { key: "3d", label: "◎ 3D" },
-              { key: "2d", label: "▦ 2D" },
+              { key: "3d", label: "◎ 3D", name: "3D globe view" },
+              { key: "2d", label: "▦ 2D", name: "2D map view" },
             ].map((v) => (
               <button
                 key={v.key}
                 onClick={() => setViewMode(v.key)}
                 className="globex-view-btn"
+                aria-label={v.name}
+                aria-pressed={viewMode === v.key}
                 style={{
+                  padding: compact ? "8px 10px" : undefined,
                   border: viewMode === v.key ? "1px solid #00d4ff" : `1px solid ${BORDER}`,
                   background: viewMode === v.key ? "rgba(0,212,255,0.08)" : "rgba(255,255,255,0.02)",
                   color: viewMode === v.key ? "#00d4ff" : TEXT_SECONDARY,
@@ -454,195 +522,129 @@ export function Header({
             ))}
           </div>
 
-          {/* FILTERS - Inline on large screens, dropdown on small */}
-          <div className="globex-filters-inline" style={{ display: "flex", gap: "8px", flexShrink: 0 }}>
-            <div className="globex-filter-sep" />
-            <FilterGroup
-              options={[
-                { key: "all", label: "ALL" },
-                { key: "active", label: "OPEN" },
-                { key: "movers", label: "MOVERS" },
-              ]}
-              active={marketMode}
-              onSelect={setMarketMode}
-              accentColor="#a78bfa"
-              accentBg="rgba(167,139,250,0.1)"
-            />
-            <div className="globex-filter-sep" />
-            <FilterGroup
-              options={[
-                { key: "all", label: "GLOBAL" },
-                { key: "americas", label: "AMR" },
-                { key: "europe", label: "EUR" },
-                { key: "asia", label: "ASI" },
-              ]}
-              active={regionFilter}
-              onSelect={setRegionFilter}
-              accentColor="#f0b429"
-              accentBg="rgba(240,180,41,0.08)"
-            />
-            <div className="globex-filter-sep" />
-            <FilterGroup
-              options={[
-                { key: "all", label: "ALL" },
-                { key: "gainers", label: "▲ GAIN" },
-                { key: "losers", label: "▼ LOSS" },
-              ]}
-              active={performanceFilter}
-              onSelect={setPerformanceFilter}
-              accentColor="#34d399"
-              accentBg="rgba(52,211,153,0.08)"
-            />
-            <div className="globex-filter-sep" />
-            <FilterGroup
-              options={[
-                { key: "all", label: "VOL" },
-                { key: "high", label: "HIGH" },
-                { key: "low", label: "LOW" },
-              ]}
-              active={volatilityFilter}
-              onSelect={setVolatilityFilter}
-              accentColor="#f87171"
-              accentBg="rgba(248,113,113,0.08)"
-            />
-          </div>
-
-          {/* DROPDOWNS FOR MOBILE */}
-          <div style={{ display: "none" }} className="globex-filters-dropdown">
-            <Dropdown
-              label="MARKET"
-              options={[
-                { key: "all", label: "ALL" },
-                { key: "active", label: "OPEN" },
-                { key: "movers", label: "MOVERS" },
-              ]}
-              active={marketMode}
-              onSelect={setMarketMode}
-              accentColor="#a78bfa"
-              accentBg="rgba(167,139,250,0.1)"
-            />
-            <Dropdown
-              label="REGION"
-              options={[
-                { key: "all", label: "GLOBAL" },
-                { key: "americas", label: "AMR" },
-                { key: "europe", label: "EUR" },
-                { key: "asia", label: "ASI" },
-              ]}
-              active={regionFilter}
-              onSelect={setRegionFilter}
-              accentColor="#f0b429"
-              accentBg="rgba(240,180,41,0.08)"
-            />
-            <Dropdown
-              label="PERF"
-              options={[
-                { key: "all", label: "ALL" },
-                { key: "gainers", label: "▲ GAIN" },
-                { key: "losers", label: "▼ LOSS" },
-              ]}
-              active={performanceFilter}
-              onSelect={setPerformanceFilter}
-              accentColor="#34d399"
-              accentBg="rgba(52,211,153,0.08)"
-            />
-            <Dropdown
-              label="VOL"
-              options={[
-                { key: "all", label: "ALL" },
-                { key: "high", label: "HIGH" },
-                { key: "low", label: "LOW" },
-              ]}
-              active={volatilityFilter}
-              onSelect={setVolatilityFilter}
-              accentColor="#f87171"
-              accentBg="rgba(248,113,113,0.08)"
-            />
-          </div>
+          {/* FILTERS - inline on very wide screens */}
+          {inlineFilters && (
+            <div style={{ display: "flex", gap: "8px", flexShrink: 0, alignItems: "center" }}>
+              {FILTER_SETS.map((f) => (
+                <div key={f.id} style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                  <div className="globex-filter-sep" />
+                  <FilterGroup
+                    options={f.options}
+                    active={filterValues[f.id]}
+                    onSelect={filterSetters[f.id]}
+                    accentColor={f.accentColor}
+                    accentBg={f.accentBg}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* SPACER */}
-          <div style={{ flex: 1 }} />
+          <div style={{ flex: 1, minWidth: 0 }} />
 
-          {/* SEARCH */}
-          <div
-            className="globex-search"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              padding: "6px 12px",
-              background: "rgba(255,255,255,0.02)",
-              border: `1px solid ${BORDER}`,
-              borderRadius: "4px",
-              minWidth: "150px",
-              transition: "border-color 0.2s",
-            }}
-            onFocusCapture={(e) => (e.currentTarget.style.borderColor = "rgba(0,212,255,0.3)")}
-            onBlurCapture={(e) => (e.currentTarget.style.borderColor = BORDER)}
-          >
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" style={{ flexShrink: 0 }}>
-              <circle cx="6.5" cy="6.5" r="5" stroke={TEXT_SECONDARY} strokeWidth="1.5" />
-              <line x1="10.5" y1="10.5" x2="14" y2="14" stroke={TEXT_SECONDARY} strokeWidth="1.5" strokeLinecap="round" />
-            </svg>
-            <input
-              type="text"
-              aria-label="Search markets by country or index name"
-              placeholder="Search..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              style={{
-                background: "transparent",
-                border: "none",
-                outline: "none",
-                color: TEXT_PRIMARY,
-                fontSize: "11px",
-                fontFamily: "'DM Mono', monospace",
-                letterSpacing: "0.3px",
-                width: "100%",
-              }}
-            />
-            {searchTerm && (
+          {!compact && searchBox}
+
+          {/* FILTERS PANEL - everything below very wide screens */}
+          {!inlineFilters && (
+            <div ref={panelRef} style={{ flexShrink: 0 }}>
               <button
-                onClick={() => setSearchTerm("")}
-                aria-label="Clear search"
+                onClick={() => setPanelOpen((o) => !o)}
+                className="globex-csv-btn"
+                aria-haspopup="dialog"
+                aria-expanded={panelOpen}
+                aria-label={compact ? "Search and filters" : "Filters"}
                 style={{
-                  background: "none",
-                  border: "none",
-                  color: TEXT_SECONDARY,
-                  cursor: "pointer",
-                  fontSize: "12px",
-                  padding: 0,
-                  lineHeight: 1,
+                  ...barButton,
+                  padding: compact ? "8px 10px" : barButton.padding,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  ...(activeCount > 0 || panelOpen
+                    ? { borderColor: "rgba(0,212,255,0.4)", color: "#00d4ff", background: "rgba(0,212,255,0.08)" }
+                    : {}),
                 }}
               >
-                ×
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M2 4h12M4.5 8h7M7 12h2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                </svg>
+                {!tiny && "Filters"}
+                {activeCount > 0 && (
+                  <span
+                    style={{
+                      minWidth: "15px",
+                      height: "15px",
+                      padding: "0 4px",
+                      borderRadius: "8px",
+                      background: "#00d4ff",
+                      color: "#04101f",
+                      fontSize: "9px",
+                      fontWeight: 700,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    {activeCount}
+                  </span>
+                )}
               </button>
-            )}
-          </div>
 
-          {/* EXPORT CSV */}
-          <button
-            onClick={exportToCSV}
-            className="globex-csv-btn"
-            title="Export visible data to CSV"
-            style={{
-              padding: "6px 12px",
-              fontSize: "10px",
-              fontFamily: "'DM Mono', monospace",
-              letterSpacing: "0.5px",
-              textTransform: "uppercase",
-              borderRadius: "3px",
-              border: `1px solid ${BORDER}`,
-              background: "rgba(255,255,255,0.02)",
-              color: TEXT_SECONDARY,
-              cursor: "pointer",
-              transition: "all 0.2s ease",
-              whiteSpace: "nowrap",
-              flexShrink: 0,
-            }}
-          >
-            ↓ CSV
-          </button>
+              {panelOpen && (
+                <div
+                  className="globex-panel"
+                  role="dialog"
+                  aria-label="Filters"
+                  style={{
+                    position: "fixed",
+                    top: "96px",
+                    right: "12px",
+                    width: `${Math.min(340, width - 24)}px`,
+                    maxHeight: "calc(100vh - 160px)",
+                    overflowY: "auto",
+                    zIndex: 2000,
+                    textAlign: "left",
+                    lineHeight: 1.35,
+                    padding: "14px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "14px",
+                    background: darkMode ? "rgba(7,13,26,0.98)" : "rgba(250,250,250,0.98)",
+                    border: `1px solid ${darkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.12)"}`,
+                    borderRadius: "6px",
+                    boxShadow: "0 18px 50px rgba(0,0,0,0.55)",
+                  }}
+                >
+                  {compact && searchBox}
+                  {FILTER_SETS.map((f) => (
+                    <div key={f.id}>
+                      <div style={{ fontSize: "9px", color: TEXT_SECONDARY, letterSpacing: "1.5px", textTransform: "uppercase", marginBottom: "6px" }}>
+                        {f.title}
+                      </div>
+                      <FilterGroup
+                        options={f.options.map((o) => ({ ...o, label: o.panelLabel || o.label }))}
+                        active={filterValues[f.id]}
+                        onSelect={filterSetters[f.id]}
+                        accentColor={f.accentColor}
+                        accentBg={f.accentBg}
+                      />
+                    </div>
+                  ))}
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", paddingTop: "12px", borderTop: `1px solid ${BORDER}` }}>
+                    <button onClick={resetFilters} className="globex-csv-btn" disabled={activeCount === 0 && !searchTerm}
+                      style={{ ...barButton, opacity: activeCount === 0 && !searchTerm ? 0.45 : 1 }}>
+                      ↺ Reset
+                    </button>
+                    {compact && shareButton}
+                    {compact && csvButton}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {!compact && shareButton}
+          {!compact && csvButton}
 
           {/* DARK MODE TOGGLE */}
           <button
@@ -685,8 +687,22 @@ export function Header({
             borderBottom: `1px solid ${BORDER}`,
             overflow: "hidden",
             position: "relative",
+            display: "flex",
+            alignItems: "center",
           }}
         >
+          {tiny && (
+            <div style={{ position: "relative", zIndex: 3, paddingLeft: "8px", flexShrink: 0, background: darkMode ? "rgba(4,8,18,1)" : "rgba(245,245,245,1)", transform: "scale(0.9)", transformOrigin: "left center" }}>
+              <FreshnessBadge
+                lastUpdated={lastUpdated}
+                fetchFailed={fetchFailed}
+                count={points.length}
+                short
+                textSecondary={TEXT_SECONDARY}
+              />
+            </div>
+          )}
+          <div style={{ position: "relative", flex: 1, minWidth: 0, height: "100%", overflow: "hidden" }}>
           {/* Left fade */}
           <div
             style={{
@@ -694,7 +710,7 @@ export function Header({
               left: 0,
               top: 0,
               bottom: 0,
-              width: "60px",
+              width: tiny ? "24px" : "60px",
               background: `linear-gradient(90deg, ${darkMode ? "rgba(4,8,18,1)" : "rgba(245,245,245,1)"} 0%, transparent 100%)`,
               zIndex: 2,
             }}
@@ -706,27 +722,27 @@ export function Header({
               right: 0,
               top: 0,
               bottom: 0,
-              width: "60px",
+              width: tiny ? "24px" : "60px",
               background: `linear-gradient(270deg, ${darkMode ? "rgba(4,8,18,1)" : "rgba(245,245,245,1)"} 0%, transparent 100%)`,
               zIndex: 2,
             }}
           />
 
           <div
-            ref={tickerRef}
+            className="gx-marquee"
+            aria-hidden="true"
             style={{
               display: "flex",
               alignItems: "center",
               height: "100%",
               whiteSpace: "nowrap",
-              transform: `translateX(${tickerPos}px)`,
-              willChange: "transform",
+              width: "max-content",
+              animationDuration: `${Math.max(20, tickerItems.length * 6.7)}s`,
             }}
           >
-            {[...tickerItems, ...tickerItems, ...tickerItems].map((item, i) => (
+            {[...tickerItems, ...tickerItems].map((item, i) => (
               <span
                 key={i}
-                className="globex-ticker-item"
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
@@ -746,13 +762,13 @@ export function Header({
                 >
                   {item.change}
                 </span>
-                <span style={{ color: "rgba(255,255,255,0.05)", marginLeft: "8px" }}>|</span>
+                <span style={{ color: darkMode ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.18)", marginLeft: "22px" }}>·</span>
               </span>
             ))}
+          </div>
           </div>
         </div>
       </div>
     </>
   );
 }
-

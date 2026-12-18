@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 
 const SENTIMENT_LABELS = ["EXTREME FEAR", "FEAR", "NEUTRAL", "GREED", "EXTREME GREED"];
 
@@ -43,26 +43,73 @@ function SentimentMeter({ points }) {
   const colors = ["#f87171", "#fb923c", "#facc15", "#4ade80", "#34d399"];
   const color = colors[idx];
   const label = SENTIMENT_LABELS[idx];
+  const [infoOpen, setInfoOpen] = useState(false);
 
   return (
     <div
-      role="meter"
-      aria-label="Market sentiment: average percentage change of loaded markets, scaled 0 to 100"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(score)}
-      aria-valuetext={`${Math.round(score)} of 100, ${label}`}
-      title="Average % change of loaded markets, scaled so 50 = unchanged (score = 50 + 8 × average, limited to 0–100)"
-      style={{ display: "flex", flexDirection: "column", gap: "4px", padding: "0 16px 0 14px", minWidth: "140px" }}>
+      style={{ display: "flex", flexDirection: "column", gap: "4px", padding: "0 16px 0 14px", minWidth: "140px", flexShrink: 0 }}>
+      {infoOpen && (
+        <>
+          <div onClick={() => setInfoOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 1500 }} />
+          <div
+            role="dialog"
+            aria-label="What the sentiment gauge means"
+            style={{
+              position: "fixed", left: "12px", bottom: "62px", zIndex: 1501,
+              width: "min(290px, calc(100vw - 24px))", padding: "14px",
+              background: "rgba(7,13,26,0.98)", border: "1px solid rgba(255,255,255,0.12)",
+              borderLeft: `3px solid ${color}`, borderRadius: "6px",
+              boxShadow: "0 18px 50px rgba(0,0,0,0.6)",
+              fontFamily: "'DM Mono', monospace", color: "#a9b9d3", fontSize: "11px", lineHeight: 1.6, textAlign: "left",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+              <span style={{ color: "#c8d8f0", fontWeight: 700, letterSpacing: "1px", fontSize: "10px" }}>
+                SENTIMENT · {Math.round(score)} · {label}
+              </span>
+              <button onClick={() => setInfoOpen(false)} aria-label="Close explanation"
+                style={{ background: "none", border: "none", color: "#8a9ab5", cursor: "pointer", fontSize: "14px", lineHeight: 1, padding: 0 }}>×</button>
+            </div>
+            <p style={{ margin: 0 }}>
+              A quick read of the mood across every market loaded here. 50 means the average market is flat;
+              lower means most are falling, higher means most are rising.
+            </p>
+            <p style={{ margin: "8px 0 0" }}>
+              Score = 50 + 8 × the average % change, kept between 0 and 100.
+            </p>
+            <p style={{ margin: "8px 0 0", color: "#f0b429" }}>
+              It is not an official index and not investment advice.
+            </p>
+          </div>
+        </>
+      )}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <span style={{ fontSize: "8px", color: "#2a3a50", letterSpacing: "1.5px", fontFamily: "'DM Mono', monospace" }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", fontSize: "8px", color: "#5a6a85", letterSpacing: "1.5px", fontFamily: "'DM Mono', monospace" }}>
           SENTIMENT
+          <button
+            onClick={() => setInfoOpen((o) => !o)}
+            aria-label="What does the sentiment gauge mean?"
+            aria-expanded={infoOpen}
+            style={{
+              width: "14px", height: "14px", borderRadius: "50%", padding: 0,
+              border: "1px solid rgba(255,255,255,0.22)", background: infoOpen ? "rgba(0,212,255,0.15)" : "transparent",
+              color: infoOpen ? "#00d4ff" : "#8a9ab5", fontSize: "9px", lineHeight: 1, cursor: "pointer",
+              fontFamily: "'DM Mono', monospace",
+            }}
+          >?</button>
         </span>
         <span style={{ fontSize: "8px", color, letterSpacing: "0.5px", fontFamily: "'DM Mono', monospace", fontWeight: 700 }}>
           {Math.round(score)}
         </span>
       </div>
-      <div style={{ position: "relative", height: "4px", background: "rgba(255,255,255,0.05)", borderRadius: "2px", overflow: "hidden" }}>
+      <div
+        role="meter"
+        aria-label="Market sentiment: average percentage change of loaded markets, scaled 0 to 100"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(score)}
+        aria-valuetext={`${Math.round(score)} of 100, ${label}`}
+        style={{ position: "relative", height: "4px", background: "rgba(255,255,255,0.05)", borderRadius: "2px", overflow: "hidden" }}>
         <div
           style={{
             position: "absolute",
@@ -95,7 +142,7 @@ function SentimentMeter({ points }) {
   );
 }
 
-function MarketStats({ points }) {
+function MarketStats({ points, showCards = true }) {
   const { gainers, losers, flat, topGainer, topLoser } = useMemo(() => {
     if (!points?.length) return { gainers: 0, losers: 0, flat: 0 };
     const g = points.filter((p) => p.change > 0.1);
@@ -130,7 +177,7 @@ function MarketStats({ points }) {
         <span style={{ fontSize: "13px", color: "#f87171", fontFamily: "'DM Mono', monospace", fontWeight: 700 }}>{losers}</span>
       </div>
 
-      {topGainer && (
+      {showCards && topGainer && (
         <div
           style={{
             display: "flex",
@@ -155,7 +202,7 @@ function MarketStats({ points }) {
         </div>
       )}
 
-      {topLoser && (
+      {showCards && topLoser && (
         <div
           style={{
             display: "flex",
@@ -183,31 +230,13 @@ function MarketStats({ points }) {
   );
 }
 
-export function Footer({ points = [], darkMode, handlePointClick }) {
-  const rafRef = useRef(null);
-  const posRef = useRef(0);
-  const [tickerPos, setTickerPos] = useState(0);
-  const [hoveredIdx, setHoveredIdx] = useState(null);
-  const [isPaused, setIsPaused] = useState(false);
-
-  const tripled = useMemo(() => [...points, ...points, ...points], [points]);
+export function Footer({ points = [], darkMode, handlePointClick, width = 1920 }) {
+  // Two copies side by side; the CSS marquee slides exactly one copy, then loops.
+  const doubled = useMemo(() => [...points, ...points], [points]);
   const itemWidth = 200;
-
-  useEffect(() => {
-    const totalWidth = points.length * itemWidth;
-    if (totalWidth === 0) return;
-    const speed = 0.5;
-    const step = () => {
-      if (!isPaused) {
-        posRef.current -= speed;
-        if (posRef.current < -totalWidth) posRef.current = 0;
-        setTickerPos(posRef.current);
-      }
-      rafRef.current = requestAnimationFrame(step);
-    };
-    rafRef.current = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafRef.current);
-  }, [points.length, isPaused]);
+  const showLabel = width >= 560;
+  const showStats = width >= 720;
+  const showStatCards = width >= 1100;
 
   const BORDER = darkMode ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.08)";
   const BG = darkMode ? "#050b16" : "#f5f5f5";
@@ -243,6 +272,7 @@ export function Footer({ points = [], darkMode, handlePointClick }) {
           right: 0,
           zIndex: 1000,
           fontFamily: "'DM Mono', monospace",
+          lineHeight: 1.3,
         }}
       >
         {/* ── MARKET PULSE BAR (above ticker) ── */}
@@ -284,7 +314,7 @@ export function Footer({ points = [], darkMode, handlePointClick }) {
           }}
         >
           {/* LEFT: LIVE + LABEL */}
-          <div
+          {showLabel && <div
             style={{
               display: "flex",
               alignItems: "center",
@@ -310,7 +340,7 @@ export function Footer({ points = [], darkMode, handlePointClick }) {
               <span style={{ fontSize: "8px", color: "#f87171", letterSpacing: "1.5px" }}>TICKER</span>
               <span style={{ fontSize: "7px", color: "#2a3a50", letterSpacing: "1px" }}>30S REFRESH</span>
             </div>
-          </div>
+          </div>}
 
           {/* SENTIMENT METER */}
           <SentimentMeter points={points} />
@@ -319,9 +349,8 @@ export function Footer({ points = [], darkMode, handlePointClick }) {
 
           {/* CENTER: SCROLLING TICKER */}
           <div
-            style={{ flex: 1, overflow: "hidden", position: "relative", height: "100%" }}
-            onMouseEnter={() => setIsPaused(true)}
-            onMouseLeave={() => { setIsPaused(false); setHoveredIdx(null); }}
+            className="gx-marquee-hover"
+            style={{ flex: 1, minWidth: 0, overflow: "hidden", position: "relative", height: "100%" }}
           >
             {/* Left fade */}
             <div
@@ -341,29 +370,28 @@ export function Footer({ points = [], darkMode, handlePointClick }) {
             />
 
             <div
+              className="gx-marquee"
               style={{
                 display: "flex",
                 alignItems: "center",
                 height: "100%",
-                transform: `translateX(${tickerPos}px)`,
-                willChange: "transform",
+                width: "max-content",
+                animationDuration: `${Math.max(20, points.length * 6.5)}s`,
                 gap: "6px",
-                padding: "6px 0",
+                padding: "6px 6px 6px 0",
               }}
             >
-              {tripled.map((p, i) => {
+              {doubled.map((p, i) => {
                 const isUp = p.change >= 0;
                 const absChange = Math.abs(p.change);
                 const color = isUp ? "#34d399" : "#f87171";
-                const isHovered = hoveredIdx === i;
 
                 return (
                   <div
                     key={i}
                     className="gx-ticker-card"
                     onClick={() => handlePointClick(p)}
-                    onMouseEnter={() => setHoveredIdx(i)}
-                    onMouseLeave={() => setHoveredIdx(null)}
+                    aria-hidden={i >= points.length ? true : undefined}
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
@@ -427,10 +455,9 @@ export function Footer({ points = [], darkMode, handlePointClick }) {
             </div>
           </div>
 
-          <div style={{ width: "1px", height: "28px", background: BORDER, flexShrink: 0 }} />
-
           {/* RIGHT: MARKET STATS */}
-          <MarketStats points={points} />
+          {showStats && <div style={{ width: "1px", height: "28px", background: BORDER, flexShrink: 0 }} />}
+          {showStats && <MarketStats points={points} showCards={showStatCards} />}
         </div>
       </div>
     </>

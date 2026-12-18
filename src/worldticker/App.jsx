@@ -5,6 +5,7 @@ import { Header } from "./components/Header";
 import { Footer } from "./components/Footer";
 import { Grid2D } from "./components/Grid2D";
 import { getMarketData } from "./services/api";
+import { MarketLoader } from "@/components/MarketLoader";
 import earthAsset from "@/assets/earth-blue-marble.jpg.asset.json";
 import nightSkyAsset from "@/assets/night-sky.jpg.asset.json";
 
@@ -28,6 +29,13 @@ if (!document.getElementById("globex-animations")) {
     @keyframes gx-pulse {
       0%,100% { opacity:1; } 50% { opacity:0.4; }
     }
+    @keyframes gx-marquee {
+      from { transform:translateX(0); }
+      to   { transform:translateX(-50%); }
+    }
+    .gx-marquee { animation: gx-marquee 240s linear infinite; will-change: transform; }
+    .gx-marquee-hover:hover .gx-marquee { animation-play-state: paused; }
+    @media (prefers-reduced-motion: reduce) { .gx-marquee { animation: none; } }
   `;
   document.head.appendChild(s);
 }
@@ -123,7 +131,7 @@ function Toast({ notifications }) {
 }
 
 // ── Selected market detail panel ──────────────────────────────────────────────
-function DetailPanel({ point, onClose, onFavorite, isFav, getVolatility, getMarketHours }) {
+function DetailPanel({ point, onClose, onFavorite, onShare, isFav, getVolatility, getMarketHours, maxWidth = 248 }) {
   if (!point) return null;
   const isUp  = point.change >= 0;
   const color = isUp ? "#34d399" : "#f87171";
@@ -137,13 +145,14 @@ function DetailPanel({ point, onClose, onFavorite, isFav, getVolatility, getMark
       top: HEADER_H + 12,
       left: 16,
       zIndex: 500,
-      width: 248,
+      width: Math.min(248, maxWidth),
       background:"rgba(5,11,22,0.97)",
       border:`1px solid ${color}33`,
       borderLeft:`3px solid ${color}`,
       borderRadius:4,
       padding:"14px 16px",
       fontFamily:"'DM Mono',monospace",
+      textAlign:"left", lineHeight:1.35,
       boxShadow:"0 12px 40px rgba(0,0,0,0.7)",
     }}>
       {/* Header */}
@@ -157,6 +166,12 @@ function DetailPanel({ point, onClose, onFavorite, isFav, getVolatility, getMark
           </div>
         </div>
         <div style={{ display:"flex", gap:6 }}>
+          <button onClick={onShare} aria-label={`Copy a link to ${point.country}`} title="Copy link" style={{
+            background:"none", border:`1px solid ${BORDER}`,
+            borderRadius:3, padding:"3px 7px",
+            fontSize:10, color:"#5a6a85",
+            cursor:"pointer", lineHeight:1,
+          }}>⤴</button>
           <button onClick={() => onFavorite(point.country)}
             aria-label={isFav ? `Remove ${point.country} from watchlist` : `Add ${point.country} to watchlist`}
             aria-pressed={isFav} style={{
@@ -201,6 +216,11 @@ function DetailPanel({ point, onClose, onFavorite, isFav, getVolatility, getMark
               ? point.price.toLocaleString(undefined,{maximumFractionDigits:2})
               : "—",
             color:"#8a9ab5" },
+          { label:"DAY OPEN",
+            value: point.open != null
+              ? point.open.toLocaleString(undefined,{maximumFractionDigits:2})
+              : "—",
+            color:"#8a9ab5" },
           { label:"STATUS",
             value: point.isOpen ? "OPEN" : "CLOSED",
             color: point.isOpen ? "#34d399" : "#f87171" },
@@ -210,9 +230,12 @@ function DetailPanel({ point, onClose, onFavorite, isFav, getVolatility, getMark
           { label:"MARKET HRS",
             value:`${hours.open}–${hours.close}`,
             color:"#8a9ab5" },
+          { label:"REGION",
+            value: point.region && point.region !== "other" ? point.region.toUpperCase() : "—",
+            color:"#8a9ab5" },
         ].map(s => (
           <div key={s.label}>
-            <div style={{ fontSize:7, color:"#2a3a50", letterSpacing:"1.5px", marginBottom:2 }}>
+            <div style={{ fontSize:7, color:"#5a6a85", letterSpacing:"1.5px", marginBottom:2 }}>
               {s.label}
             </div>
             <div style={{ fontSize:11, color:s.color, fontWeight:500 }}>{s.value}</div>
@@ -241,7 +264,7 @@ function DetailPanel({ point, onClose, onFavorite, isFav, getVolatility, getMark
 }
 
 // ── Market Leaders panel ──────────────────────────────────────────────────────
-function LeadersPanel({ gainers, losers, onClick }) {
+function LeadersPanel({ gainers, losers, onClick, pos }) {
   const BORDER = "rgba(255,255,255,0.06)";
   const Row = ({ item, up }) => (
     <div onClick={() => onClick(item)}
@@ -276,11 +299,13 @@ function LeadersPanel({ gainers, losers, onClick }) {
       right: 16,
       zIndex: 400,
       width: 230,
+      ...pos,
       background:"rgba(5,11,22,0.97)",
       border:`1px solid ${BORDER}`,
       borderRadius:4,
       padding:"12px",
       fontFamily:"'DM Mono',monospace",
+      textAlign:"left", lineHeight:1.35,
       boxShadow:"0 8px 32px rgba(0,0,0,0.6)",
     }}>
       <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
@@ -306,7 +331,7 @@ function LeadersPanel({ gainers, losers, onClick }) {
 }
 
 // ── Watchlist panel ───────────────────────────────────────────────────────────
-function WatchlistPanel({ items, onClick, onRemove }) {
+function WatchlistPanel({ items, onClick, onRemove, pos }) {
   if (!items.length) return null;
   const BORDER = "rgba(255,255,255,0.06)";
   return (
@@ -317,11 +342,13 @@ function WatchlistPanel({ items, onClick, onRemove }) {
       zIndex: 400,
       width: 200,
       maxHeight: 280,
+      ...pos,
       overflowY:"auto",
       background:"rgba(5,11,22,0.97)",
       border:`1px solid ${BORDER}`,
       borderRadius:4,
       fontFamily:"'DM Mono',monospace",
+      textAlign:"left", lineHeight:1.35,
       boxShadow:"0 8px 32px rgba(0,0,0,0.6)",
     }}>
       <div style={{
@@ -379,7 +406,7 @@ function WatchlistPanel({ items, onClick, onRemove }) {
 }
 
 // ── App ───────────────────────────────────────────────────────────────────────
-function App() {
+function App({ search, onSearchChange }) {
   const globeEl = useRef();
   const { w: winW, h: winH } = useWindowSize();
 
@@ -389,23 +416,54 @@ function App() {
   const [points,          setPoints]          = useState([]);
   const [loading,         setLoading]         = useState(true);
   const [error,           setError]           = useState(null);
-  const [selectedPoint,   setSelectedPoint]   = useState(null);
   const [autoRotate,      setAutoRotate]      = useState(!PREFERS_REDUCED_MOTION);
-  const [searchTerm,      setSearchTerm]      = useState("");
   const [showCountryColors,setShowCountryColors]=useState(true);
-  const [performanceFilter,setPerformanceFilter]=useState("all");
   const [heatmapIntensity, setHeatmapIntensity]=useState(0.7);
   const [countriesGeoJson, setCountriesGeoJson]=useState([]);
   const [darkMode,         setDarkMode]        = useState(true); // default dark
-  const [marketMode,       setMarketMode]      = useState("all");
   const [soundEnabled,     setSoundEnabled]    = useState(false);
   const [favorites,        setFavorites]       = useState(
     () => JSON.parse(localStorage.getItem("globex-favs") || "[]")
   );
-  const [regionFilter,     setRegionFilter]    = useState("all");
   const [notifications,    setNotifications]   = useState([]);
-  const [volatilityFilter, setVolatilityFilter]= useState("all");
-  const [viewMode,         setViewMode]        = useState("3d");
+  const [lastUpdated,      setLastUpdated]     = useState(null);
+  const [fetchFailed,      setFetchFailed]     = useState(false);
+  const [mobilePanel,      setMobilePanel]     = useState(null); // "leaders" | "watch" | null
+
+  // ── View, filters and selection live in the page address (shareable links) ──
+  const pick = (value, allowed, fallback) => (allowed.includes(value) ? value : fallback);
+  const viewMode          = pick(search.view,   ["3d","2d"], "3d");
+  const marketMode        = pick(search.market, ["all","active","movers"], "all");
+  const regionFilter      = pick(search.region, ["all","americas","europe","asia"], "all");
+  const performanceFilter = pick(search.perf,   ["all","gainers","losers"], "all");
+  const volatilityFilter  = pick(search.vol,    ["all","high","low"], "all");
+  const setViewMode          = (v) => onSearchChange({ view: v });
+  const setMarketMode        = (v) => onSearchChange({ market: v });
+  const setRegionFilter      = (v) => onSearchChange({ region: v });
+  const setPerformanceFilter = (v) => onSearchChange({ perf: v });
+  const setVolatilityFilter  = (v) => onSearchChange({ vol: v });
+
+  const selectedPoint = useMemo(
+    () => (search.sel ? points.find(p => p.country === search.sel) || null : null),
+    [points, search.sel]
+  );
+  const setSelectedPoint = (p) => onSearchChange({ sel: p ? p.country : "" });
+  const selectedRef = useRef(null);
+  selectedRef.current = selectedPoint;
+
+  // Search text is typed locally and written to the address shortly after typing stops.
+  const [searchTerm, setSearchTerm] = useState(search.q);
+  const pushedQ = useRef(search.q);
+  useEffect(() => {
+    if (search.q !== pushedQ.current) { pushedQ.current = search.q; setSearchTerm(search.q); }
+  }, [search.q]);
+  useEffect(() => {
+    if (searchTerm === pushedQ.current) return undefined;
+    const t = setTimeout(() => { pushedQ.current = searchTerm; onSearchChange({ q: searchTerm }); }, 300);
+    return () => clearTimeout(t);
+  }, [searchTerm]);
+
+  const compact = winW < 900;
 
 const colorMap = useMemo(() => {
   const ALIAS = {
@@ -469,7 +527,7 @@ const colorMap = useMemo(() => {
   const fetchData = async () => {
     try {
       const data = await getMarketData();
-      if (!data?.length) { setError("No market data"); setLoading(false); return; }
+      if (!data?.length) { setError("No market data"); setFetchFailed(true); setLoading(false); return; }
 
       const now = new Date();
       const dateStr = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' });
@@ -486,6 +544,7 @@ const colorMap = useMemo(() => {
         symbol:      item.indexCode,
         change:      item.percentChange ?? 0,
         price:       item.currentPrice,
+        open:        item.openPrice,
         isOpen:      item.isMarketOpen,
         region:      getRegion(item.countryName),
         dataDate:    dateStr,
@@ -493,11 +552,14 @@ const colorMap = useMemo(() => {
       }));
 
       setPoints(mapped);
+      setLastUpdated(Date.now());
+      setFetchFailed(false);
       setLoading(false);
       setError(null);
     } catch (err) {
       console.error(err);
-      setError("API failed — retrying…");
+      setError("Market data is unavailable right now — retrying…");
+      setFetchFailed(true);
       setLoading(false);
     }
   };
@@ -561,6 +623,15 @@ const colorMap = useMemo(() => {
     sendNotification("Data exported", "success");
   };
 
+  const shareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      sendNotification("Link to this view copied", "success");
+    } catch {
+      sendNotification("Copy the address from your browser bar to share", "warning");
+    }
+  };
+
   const getMarketModeFiltered = (arr) => {
     if (marketMode === "active")  return arr.filter(p => p.isOpen);
     if (marketMode === "movers")  return arr.filter(p => Math.abs(p.change) >= 2);
@@ -618,34 +689,18 @@ const colorMap = useMemo(() => {
   `, []);
 
   // ── Loading / error screens ───────────────────────────────────────────────
-  if (loading || !countriesGeoJson.length) return (
-    <div style={{
-      display:"flex", alignItems:"center", justifyContent:"center",
-      height:"100vh", background: darkMode ? "#060c18" : "#ffffff",
-      fontFamily:"'DM Mono',monospace", flexDirection:"column", gap:16,
-      transition: "background 0.3s ease",
-    }}>
-      <div style={{
-        width:40, height:40, borderRadius:"50%",
-        border: `2px solid ${darkMode ? "rgba(0,212,255,0.15)" : "rgba(0,0,0,0.15)"}`,
-        borderTop: `2px solid ${darkMode ? "#00d4ff" : "#1a1a1a"}`,
-        animation:"gx-spin 1s linear infinite",
-      }}/>
-      <div style={{ fontSize:11, color: darkMode ? "#3a4a60" : "#999", letterSpacing:"2px" }}>
-        LOADING MARKET DATA…
-      </div>
-      <style>{`@keyframes gx-spin{to{transform:rotate(360deg)}}`}</style>
-    </div>
-  );
+  if (loading || !countriesGeoJson.length) return <MarketLoader />;
 
-  if (error) return (
+  // Only block the screen when there is nothing to show; otherwise keep the last
+  // data on screen and flag it as delayed in the top bar.
+  if (error && !points.length) return (
     <div style={{
       display:"flex", alignItems:"center", justifyContent:"center",
       height:"100vh", background: darkMode ? "#060c18" : "#ffffff",
       fontFamily:"'DM Mono',monospace", flexDirection:"column", gap:12,
       transition: "background 0.3s ease",
     }}>
-      <div style={{ fontSize:11, color:"#f87171", letterSpacing:"1px" }}>{error}</div>
+      <div role="alert" style={{ fontSize:11, color:"#f87171", letterSpacing:"1px", textAlign:"center", padding:"0 20px" }}>{error}</div>
       <button onClick={fetchData} style={{
         padding:"8px 20px", fontSize:10, letterSpacing:"1px",
         background:"transparent", border:"1px solid rgba(0,212,255,0.3)",
@@ -677,11 +732,15 @@ const colorMap = useMemo(() => {
         volatilityFilter={volatilityFilter}   setVolatilityFilter={setVolatilityFilter}
         searchTerm={searchTerm}     setSearchTerm={setSearchTerm}
         exportToCSV={exportToCSV}
+        onShare={shareLink}
+        lastUpdated={lastUpdated}
+        fetchFailed={fetchFailed}
+        width={winW}
         points={points}
       />
 
       {/* Footer */}
-      <Footer points={points} darkMode={darkMode} handlePointClick={handlePointClick}/>
+      <Footer points={points} darkMode={darkMode} handlePointClick={handlePointClick} width={winW}/>
 
       {/* ── 3D GLOBE ────────────────────────────────────────────────────── */}
       {viewMode === "3d" && (
@@ -710,6 +769,14 @@ const colorMap = useMemo(() => {
                 ? Math.abs(d.change) / 10 + 1.2
                 : Math.abs(d.change) / 10 + 0.5
             }
+            onGlobeReady={() => {
+              const g = globeEl.current;
+              if (!g) return;
+              g.controls().autoRotate      = autoRotate;
+              g.controls().autoRotateSpeed = 0.5;
+              const sel = selectedRef.current;
+              if (sel) g.pointOfView({ lat:sel.lat, lng:sel.lng, altitude:2.5 }, 0);
+            }}
             onPointHover={() => {}}
             onPointClick={handlePointClick}
             polygonsData={countriesGeoJson}
@@ -740,6 +807,8 @@ const colorMap = useMemo(() => {
           toggleFavorite={toggleFavorite}
           favorites={favorites}
           countriesGeoJson={countriesGeoJson}
+          selectedCountry={selectedPoint?.country || null}
+          width={winW}
         />
       )}
 
@@ -748,27 +817,75 @@ const colorMap = useMemo(() => {
         point={selectedPoint}
         onClose={() => setSelectedPoint(null)}
         onFavorite={toggleFavorite}
+        onShare={shareLink}
+        maxWidth={winW - 32}
         isFav={favorites.includes(selectedPoint?.country)}
         getVolatility={getVolatility}
         getMarketHours={getMarketHours}
       />
 
-      {/* ── MARKET LEADERS (3D only, 2D has its own sidebar) ─────────── */}
-      {viewMode === "3d" && points.length > 0 && (
+      {/* ── MARKET LEADERS + WATCHLIST (3D view) ─────────────────────── */}
+      {viewMode === "3d" && points.length > 0 && !compact && (
         <LeadersPanel
           gainers={getTopPerformers(3)}
           losers={getWorstPerformers(3)}
           onClick={handlePointClick}
         />
       )}
-
-      {/* ── WATCHLIST ────────────────────────────────────────────────── */}
-      {viewMode === "3d" && favorites.length > 0 && (
+      {viewMode === "3d" && favorites.length > 0 && !compact && (
         <WatchlistPanel
           items={points.filter(p => favorites.includes(p.country))}
           onClick={handlePointClick}
           onRemove={toggleFavorite}
         />
+      )}
+
+      {/* Small screens: the two panels open from buttons so the globe stays visible */}
+      {viewMode === "3d" && points.length > 0 && compact && (
+        <>
+          <div style={{
+            position:"fixed", left:12, bottom: FOOTER_H + 12, zIndex: 410,
+            display:"flex", gap:8, fontFamily:"'DM Mono',monospace",
+          }}>
+            {[
+              { key:"leaders", label:"▲▼ LEADERS", color:"#34d399", show:true },
+              { key:"watch",   label:`★ WATCHLIST · ${favorites.length}`, color:"#f0b429", show:favorites.length > 0 },
+            ].filter(b => b.show).map(b => {
+              const on = mobilePanel === b.key;
+              return (
+                <button key={b.key}
+                  onClick={() => setMobilePanel(on ? null : b.key)}
+                  aria-expanded={on}
+                  style={{
+                    padding:"8px 12px", fontSize:10, letterSpacing:"1px",
+                    background: on ? "rgba(5,11,22,0.97)" : "rgba(5,11,22,0.85)",
+                    border:`1px solid ${on ? b.color : "rgba(255,255,255,0.14)"}`,
+                    borderRadius:4, color: on ? b.color : "#a9b9d3",
+                    cursor:"pointer", fontFamily:"'DM Mono',monospace",
+                    backdropFilter:"blur(6px)",
+                  }}>
+                  {b.label}
+                </button>
+              );
+            })}
+          </div>
+          {mobilePanel === "leaders" && (
+            <LeadersPanel
+              gainers={getTopPerformers(3)}
+              losers={getWorstPerformers(3)}
+              onClick={(p) => { setMobilePanel(null); handlePointClick(p); }}
+              pos={{ right:"auto", left:12, bottom: FOOTER_H + 56, width: Math.min(260, winW - 24) }}
+            />
+          )}
+          {mobilePanel === "watch" && favorites.length > 0 && (
+            <WatchlistPanel
+              items={points.filter(p => favorites.includes(p.country))}
+              onClick={(p) => { setMobilePanel(null); handlePointClick(p); }}
+              onRemove={toggleFavorite}
+              pos={{ left:12, bottom: FOOTER_H + 56, width: Math.min(240, winW - 24) }}
+            />
+          )}
+        </>
       )}
     </main>
   );

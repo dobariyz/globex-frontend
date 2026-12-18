@@ -34,3 +34,5 @@ use the editor.
 - The market screen was migrated from a JavaScript Vite app and lives in `src/worldticker/` as `.jsx` with a `App.d.ts` shim; it is browser-only and loaded with `React.lazy` behind `<ClientOnly>` from `src/routes/index.tsx`. Why: it reads `window`/`localStorage` at module load and renders WebGL.
 - `src/worldticker/index.css` and `App.css` are the original site's global styles and rely on the `<div id="root">` wrapper in the index route. Why: keeps the migrated look identical.
 - Market data is read from the external backend only through the server function in `src/lib/markets.functions.ts`. Why: that backend rejects browser requests from origins other than the original site.
+- The market screen's view, filters, search text and selected market are URL search params validated in `src/routes/index.tsx` (schema in `src/worldticker/search.ts`) and passed to `App.jsx` as `search` / `onSearchChange` props. Why: any view can be shared as a link.
+- Pure logic for the market screen (sorting, data freshness) lives in `src/worldticker/lib/*.ts` with tests in `src/test/`. Why: the screen itself is untyped `.jsx` and renders WebGL, so it is not unit-tested.
