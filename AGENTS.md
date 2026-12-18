@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- The market screen was migrated from a JavaScript Vite app and lives in `src/worldticker/` as `.jsx` with a `App.d.ts` shim; it is browser-only and loaded with `React.lazy` behind `<ClientOnly>` from `src/routes/index.tsx`. Why: it reads `window`/`localStorage` at module load and renders WebGL.
+- `src/worldticker/index.css` and `App.css` are the original site's global styles and rely on the `<div id="root">` wrapper in the index route. Why: keeps the migrated look identical.
+- Market data is read from the external backend only through the server function in `src/lib/markets.functions.ts`. Why: that backend rejects browser requests from origins other than the original site.

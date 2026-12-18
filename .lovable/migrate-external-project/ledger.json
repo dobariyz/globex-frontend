@@ -1,0 +1,117 @@
+{
+  "source": "code-archive (globex-frontend.zip, Vite + React 19 SPA, 'World Ticker')",
+  "capabilities": [
+    {
+      "capability": "code",
+      "source": "src/App.jsx, src/components/{Header,Footer,Grid2D}.jsx, src/services/api.js, CSS",
+      "outcome": "migrate",
+      "status": "verified",
+      "next_action": "none"
+    },
+    {
+      "capability": "static assets",
+      "source": "public/ (globe textures, favicon, icons, preview image)",
+      "outcome": "migrate",
+      "status": "verified",
+      "next_action": "Unused template images (hero.png, react.svg, vite.svg) and unused package react-zoom-pan-pinch were not carried over"
+    },
+    {
+      "capability": "SEO metadata",
+      "source": "index.html head, JSON-LD, crawlable about section, robots.txt, sitemap.xml, Google site verification file",
+      "outcome": "migrate",
+      "status": "migrated, live check pending",
+      "next_action": "Social preview image tag omitted (hosting supplies one); canonical, sitemap and robots still name worldticker.netlify.app until cutover"
+    },
+    {
+      "capability": "schema",
+      "source": "none in archive (no database in this frontend)",
+      "outcome": "not applicable",
+      "status": "verified",
+      "next_action": null
+    },
+    {
+      "capability": "records",
+      "source": "none (inspector: record export absent, no data store in the frontend)",
+      "outcome": "not applicable",
+      "status": "verified",
+      "next_action": null
+    },
+    {
+      "capability": "auth identities",
+      "source": "none (no sign-in code)",
+      "outcome": "not applicable",
+      "status": "verified",
+      "next_action": null
+    },
+    {
+      "capability": "authorization",
+      "source": "none",
+      "outcome": "not applicable",
+      "status": "verified",
+      "next_action": null
+    },
+    {
+      "capability": "uploaded file bytes",
+      "source": "none",
+      "outcome": "not applicable",
+      "status": "verified",
+      "next_action": null
+    },
+    {
+      "capability": "external provider: market data API",
+      "source": "src/services/api.js -> GET {VITE_API_URL}/api/markets/live (separate backend hosted on Railway, not in archive)",
+      "outcome": "preserve",
+      "status": "verified",
+      "next_action": "Backend rejects browsers from any address except worldticker.netlify.app, so data is fetched through a server function (src/lib/markets.functions.ts). Optional: add the new address to the backend's allowed list"
+    },
+    {
+      "capability": "browser-saved watchlist",
+      "source": "localStorage key globex-favs",
+      "outcome": "preserve",
+      "status": "verified",
+      "next_action": "Watchlists saved on the old address do not transfer to a new address (browser storage is per site)"
+    },
+    {
+      "capability": "CSV export",
+      "source": "App.jsx exportToCSV",
+      "outcome": "migrate",
+      "status": "verified",
+      "next_action": "none"
+    },
+    {
+      "capability": "public endpoints / callbacks / webhooks",
+      "source": "none",
+      "outcome": "not applicable",
+      "status": "verified",
+      "next_action": null
+    },
+    {
+      "capability": "schedules",
+      "source": "none (client polls every 30s)",
+      "outcome": "not applicable",
+      "status": "verified",
+      "next_action": null
+    },
+    {
+      "capability": "secrets",
+      "source": ".env files hold only VITE_API_URL (public backend address, no credentials)",
+      "outcome": "preserve as public config",
+      "status": "verified",
+      "next_action": "No secrets needed; backend address is the code default, MARKETS_API_URL overrides it"
+    },
+    {
+      "capability": "cutover",
+      "source": "worldticker.netlify.app (canonical, sitemap, robots, Search Console verification)",
+      "outcome": "pending user decision",
+      "status": "pending",
+      "next_action": "After publishing: update canonical/sitemap to the new address, allow the new address on the Railway backend if it restricts origins"
+    },
+    {
+      "capability": "verification",
+      "source": "-",
+      "outcome": "-",
+      "status": "verified in preview",
+      "next_action": "Globe, live data (44 markets), detail panel, watchlist persistence, CSV download and 2D view checked at 1920px wide; top bar overflow below ~1700px wide not compared with the original site"
+    }
+  ]
+}
