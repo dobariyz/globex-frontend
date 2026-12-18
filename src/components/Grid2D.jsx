@@ -200,6 +200,9 @@ function HoverLabel({ data, pos, darkMode, countryName }) {
       <div style={{ fontSize:"9px", color: darkMode ? "#3a4a60" : "#6a7a90", marginBottom:"5px" }}>
         {data.index || data.symbol}
       </div>
+      <div style={{ fontSize:"8px", color: darkMode ? "#6f8099" : "#748198", marginBottom:"5px" }}>
+        {data.quoteSourceType || "ETF proxy"}
+      </div>
       <div style={{ display:"flex", alignItems:"center", gap:"10px" }}>
         <span style={{ fontSize:"13px", color, fontWeight:700 }}>
           {isUp?"+":""}{data.change.toFixed(2)}%
@@ -221,7 +224,7 @@ function HoverLabel({ data, pos, darkMode, countryName }) {
           paddingTop:"4px",
           borderTop: `1px solid ${darkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)"}`,
         }}>
-          📅 {data.dataDate} {data.dataTime || ""}
+          📅 Saved by API: {data.dataDate} {data.dataTime || ""}
         </div>
       )}
     </div>

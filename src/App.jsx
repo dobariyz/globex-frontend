@@ -195,7 +195,7 @@ function DetailPanel({ point, onClose, onFavorite, isFav, getVolatility, getMark
         borderRadius:3, marginBottom:10,
       }}>
         {[
-          { label:"PRICE",
+          { label:point.quoteSourceType.toUpperCase(),
             value: point.price != null
               ? point.price.toLocaleString(undefined,{maximumFractionDigits:2})
               : "—",
@@ -232,7 +232,7 @@ function DetailPanel({ point, onClose, onFavorite, isFav, getVolatility, getMark
           paddingTop:8,
           borderTop:`1px solid ${BORDER}`,
         }}>
-          📅 Fetched (your device time): {point.dataDate} {point.dataTime}
+          📅 Saved by API: {point.dataDate} {point.dataTime}
         </div>
       )}
     </div>
@@ -470,9 +470,6 @@ const colorMap = useMemo(() => {
       const data = await getMarketData();
       if (!data?.length) { setError("No market data"); setLoading(false); return; }
 
-      const now = new Date();
-      const dateStr = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' });
-      const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       const mapped = data.map(item => ({
         lat:         item.latitude,
         lng:         item.longitude,
@@ -483,12 +480,13 @@ const colorMap = useMemo(() => {
         countryCode: item.countryCode,
         index:       item.indexName,
         symbol:      item.indexCode,
+        quoteSourceType: item.quoteSourceType || "ETF proxy",
         change:      item.percentChange ?? 0,
         price:       item.currentPrice,
         isOpen:      item.isMarketOpen,
         region:      getRegion(item.countryName),
-        dataDate:    dateStr,
-        dataTime:    timeStr,
+        dataDate:    item.timestamp?.replace("T", " ").slice(0, 10) || "",
+        dataTime:    item.timestamp?.replace("T", " ").slice(11, 19) || "",
       }));
 
       setPoints(mapped);
@@ -603,6 +601,7 @@ const colorMap = useMemo(() => {
     ">
       <div style="font-size:13px;color:#c8d8f0;font-weight:700;margin-bottom:4px">${d.country}</div>
       <div style="font-size:9px;color:#3a4a60;margin-bottom:8px">${d.index} · ${d.symbol}</div>
+      <div style="font-size:8px;color:#6f8099;margin-bottom:8px">${d.quoteSourceType}</div>
       <div style="font-size:20px;font-weight:700;color:${d.change>=0?"#34d399":"#f87171"};margin-bottom:6px">
         ${d.change>=0?"+":""}${d.change.toFixed(2)}%
       </div>
@@ -611,7 +610,7 @@ const colorMap = useMemo(() => {
         <span style="color:${d.isOpen?"#34d399":"#f87171"}">${d.isOpen?"● OPEN":"○ CLOSED"}</span>
       </div>
       <div style="font-size:8px;color:#2a3a50;border-top:1px solid rgba(255,255,255,0.1);padding-top:6px;margin-top:6px">
-        📅 Fetched ${d.dataDate || 'N/A'} ${d.dataTime || ''}
+        📅 Saved by API ${d.dataDate || 'N/A'} ${d.dataTime || ''}
       </div>
     </div>
   `, []);
