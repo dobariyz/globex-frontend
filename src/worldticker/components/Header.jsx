@@ -498,28 +498,52 @@ export function Header({
 
           {!compact && <div className="globex-filter-sep" />}
 
-          {/* VIEW MODE */}
-          <div style={{ display: "flex", gap: "3px", flexShrink: 0 }}>
+          {/* VIEW MODE - sliding switch between the globe and the map */}
+          <div
+            role="group"
+            aria-label="Switch between the 3D globe and the 2D map"
+            className="wt-switch"
+            data-view={viewMode}
+            style={{
+              border: `1px solid ${BORDER}`,
+              background: darkMode ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.04)",
+            }}
+          >
+            <span className="wt-switch-thumb" aria-hidden="true" />
             {[
-              { key: "3d", label: "◎ 3D", name: "3D globe view" },
-              { key: "2d", label: "▦ 2D", name: "2D map view" },
-            ].map((v) => (
-              <button
-                key={v.key}
-                onClick={() => setViewMode(v.key)}
-                className="globex-view-btn"
-                aria-label={v.name}
-                aria-pressed={viewMode === v.key}
-                style={{
-                  padding: compact ? "8px 10px" : undefined,
-                  border: viewMode === v.key ? "1px solid #00d4ff" : `1px solid ${BORDER}`,
-                  background: viewMode === v.key ? "rgba(0,212,255,0.08)" : "rgba(255,255,255,0.02)",
-                  color: viewMode === v.key ? "#00d4ff" : TEXT_SECONDARY,
-                }}
-              >
-                {v.label}
-              </button>
-            ))}
+              { key: "3d", label: "3D GLOBE", short: "3D", name: "3D globe view" },
+              { key: "2d", label: "2D MAP", short: "2D", name: "2D map view" },
+            ].map((v) => {
+              const on = viewMode === v.key;
+              return (
+                <button
+                  key={v.key}
+                  onClick={() => setViewMode(v.key)}
+                  className="wt-switch-btn"
+                  aria-label={v.name}
+                  aria-pressed={on}
+                  title={`${v.name} (press V to switch)`}
+                  style={{
+                    padding: compact ? "0 11px" : "0 14px",
+                    color: on ? (darkMode ? "#00d4ff" : "#0e7490") : TEXT_SECONDARY,
+                  }}
+                >
+                  {v.key === "3d" ? (
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <circle cx="8" cy="8" r="6.2" stroke="currentColor" strokeWidth="1.3" />
+                      <ellipse cx="8" cy="8" rx="2.7" ry="6.2" stroke="currentColor" strokeWidth="1.1" />
+                      <path d="M1.8 8h12.4" stroke="currentColor" strokeWidth="1.1" />
+                    </svg>
+                  ) : (
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <path d="M1.8 4.2 5.7 2.6l4.6 1.6 3.9-1.6v9.2l-3.9 1.6-4.6-1.6-3.9 1.6V4.2Z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
+                      <path d="M5.7 2.6v9.2M10.3 4.2v9.2" stroke="currentColor" strokeWidth="1.1" />
+                    </svg>
+                  )}
+                  <span>{compact ? v.short : v.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           {/* FILTERS - inline on very wide screens */}

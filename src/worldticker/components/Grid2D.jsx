@@ -374,6 +374,7 @@ export function Grid2D({
   countriesGeoJson,
   selectedCountry = null,
   width = 1920,
+  active = true,
 }) {
   const compact = width < 900;
   const [showControls, setShowControls] = useState(false);
@@ -481,7 +482,7 @@ export function Grid2D({
         .gx2-btn:hover { border-color:rgba(0,212,255,0.3)!important; color:#8a9ab5!important; }
       `}</style>
 
-      <div style={{
+      <div className={`wt-view${active ? " is-active" : ""}`} aria-hidden={!active} style={{
         position:"fixed",
         top:"88px",
         bottom:"51px",

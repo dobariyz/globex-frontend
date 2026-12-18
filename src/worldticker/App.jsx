@@ -465,6 +465,41 @@ function App({ search, onSearchChange }) {
 
   const compact = winW < 900;
 
+  // Each view stays loaded after its first visit, so switching back is instant
+  // and the map keeps its zoom and position.
+  const [seenViews, setSeenViews] = useState(() => ({ [viewMode]: true }));
+  useEffect(() => {
+    setSeenViews(s => (s[viewMode] ? s : { ...s, [viewMode]: true }));
+  }, [viewMode]);
+  const viewRef = useRef(viewMode);
+  viewRef.current = viewMode;
+
+  // The hidden globe stops drawing; coming back, it turns to the selected market.
+  useEffect(() => {
+    const g = globeEl.current;
+    if (!g) return undefined;
+    if (viewMode === "3d") {
+      g.resumeAnimation?.();
+      const sel = selectedRef.current;
+      if (sel) g.pointOfView({ lat:sel.lat, lng:sel.lng, altitude:2.5 }, 900);
+      return undefined;
+    }
+    const t = setTimeout(() => g.pauseAnimation?.(), 320);
+    return () => clearTimeout(t);
+  }, [viewMode]);
+
+  // Press V anywhere (outside a text box) to flip between the globe and the map.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key.toLowerCase() !== "v" || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const el = e.target;
+      if (el?.isContentEditable || ["INPUT","TEXTAREA","SELECT"].includes(el?.tagName)) return;
+      onSearchChange({ view: viewRef.current === "3d" ? "2d" : "3d" });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
 const colorMap = useMemo(() => {
   const ALIAS = {
     "United States":"United States of America",
@@ -743,8 +778,8 @@ const colorMap = useMemo(() => {
       <Footer points={points} darkMode={darkMode} handlePointClick={handlePointClick} width={winW}/>
 
       {/* ── 3D GLOBE ────────────────────────────────────────────────────── */}
-      {viewMode === "3d" && (
-        <div role="region" aria-label="Interactive 3D globe of global stock market index moves. Select a marker for details; the same data is available in the 2D view." style={{
+      {(viewMode === "3d" || seenViews["3d"]) && (
+        <div className={`wt-view${viewMode === "3d" ? " is-active" : ""}`} aria-hidden={viewMode !== "3d"} role="region" aria-label="Interactive 3D globe of global stock market index moves. Select a marker for details; the same data is available in the 2D view." style={{
           position:"fixed",
           top:    HEADER_H,
           left:   0,
@@ -776,6 +811,7 @@ const colorMap = useMemo(() => {
               g.controls().autoRotateSpeed = 0.5;
               const sel = selectedRef.current;
               if (sel) g.pointOfView({ lat:sel.lat, lng:sel.lng, altitude:2.5 }, 0);
+              if (viewRef.current !== "3d") g.pauseAnimation?.();
             }}
             onPointHover={() => {}}
             onPointClick={handlePointClick}
@@ -798,8 +834,9 @@ const colorMap = useMemo(() => {
       )}
 
       {/* ── 2D MAP ──────────────────────────────────────────────────────── */}
-      {viewMode === "2d" && (
+      {(viewMode === "2d" || seenViews["2d"]) && (
         <Grid2D
+          active={viewMode === "2d"}
           displayedPoints={displayedPoints}
           darkMode={darkMode}
           setDarkMode={setDarkMode}

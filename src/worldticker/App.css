@@ -257,3 +257,71 @@ input[type="range"]::-moz-range-thumb {
   border: none;
   box-shadow: 0 2px 5px rgba(0,0,0,0.2);
 }
+/* ── 3D / 2D switch ─────────────────────────────────────────────────────── */
+.wt-switch {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 34px;
+  padding: 3px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  font-family: 'DM Mono', monospace;
+}
+.wt-switch-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(0, 212, 255, 0.22), rgba(0, 212, 255, 0.08));
+  border: 1px solid rgba(0, 212, 255, 0.55);
+  box-shadow: 0 0 18px rgba(0, 212, 255, 0.28), inset 0 0 10px rgba(0, 212, 255, 0.12);
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wt-switch[data-view="2d"] .wt-switch-thumb {
+  transform: translateX(100%);
+}
+.wt-switch-btn {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  background: transparent;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 1.2px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.25s ease;
+}
+.wt-switch-btn svg { transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+.wt-switch-btn[aria-pressed="true"] svg { transform: scale(1.12); }
+.wt-switch-btn[aria-pressed="false"]:hover { color: #00d4ff !important; }
+.wt-switch-btn:focus-visible { outline: 2px solid #00d4ff; outline-offset: 2px; }
+
+/* Both views stay loaded once opened; the switch fades and zooms between them. */
+.wt-view { transform-origin: 50% 45%; }
+.wt-view.is-active { animation: wt-view-in 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+.wt-view:not(.is-active) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: scale(1.05);
+  transition: opacity 0.28s ease, transform 0.28s ease, visibility 0s linear 0.28s;
+}
+@keyframes wt-view-in {
+  from { opacity: 0; transform: scale(0.96); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wt-switch-thumb, .wt-switch-btn svg { transition: none; }
+  .wt-view.is-active { animation: none; }
+  .wt-view:not(.is-active) { transition: none; transform: none; }
+}
