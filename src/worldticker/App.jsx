@@ -5,7 +5,7 @@ import { Header } from "./components/Header";
 import { Footer } from "./components/Footer";
 import { Grid2D } from "./components/Grid2D";
 import { getMarketData } from "./services/api";
-import { MarketLoader } from "@/components/MarketLoader";
+import { MarketLoader } from "../components/MarketLoader";
 
 // three.js is large; load the globe in its own chunk so the page shell paints first.
 const Globe = lazy(() => import("react-globe.gl"));
