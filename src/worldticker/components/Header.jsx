@@ -160,8 +160,8 @@ function FreshnessBadge({ lastUpdated, fetchFailed, count, short, textSecondary 
       role="status"
       title={
         delayed
-          ? `Prices could not be refreshed. Showing the last data received, ${age}.`
-          : `Prices refresh every 30 seconds. Last received ${age}.`
+          ? `Latest saved quote is delayed, ${age}. Individual markets may be older.`
+          : `Latest saved quote ${age}. Individual markets may be older.`
       }
       style={{
         display: "flex",

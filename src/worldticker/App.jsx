@@ -583,7 +583,11 @@ const colorMap = useMemo(() => {
       }));
 
       setPoints(mapped);
-      setLastUpdated(Date.now());
+      // The backend stores quote timestamps in UTC without an offset.
+      const savedTimes = data.map(item => item.timestamp
+        ? Date.parse(/[zZ]|[+-]\d\d:\d\d$/.test(item.timestamp) ? item.timestamp : `${item.timestamp}Z`)
+        : NaN).filter(Number.isFinite);
+      setLastUpdated(savedTimes.length ? Math.max(...savedTimes) : null);
       setFetchFailed(false);
       setLoading(false);
       setError(null);

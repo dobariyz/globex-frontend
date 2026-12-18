@@ -20,8 +20,8 @@ export function sortMarkets<T extends SortableMarket>(points: readonly T[], key:
   return list.sort((a, b) => b.change - a.change);
 }
 
-// Data is refreshed every 30 seconds; three missed refreshes count as delayed.
-export const STALE_AFTER_MS = 90_000;
+// Backend quotes rotate in small batches; allow a full rotation before flagging delay.
+export const STALE_AFTER_MS = 45 * 60 * 1000;
 
 export interface Freshness {
   state: "none" | "live" | "delayed";
