@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { Link } from "@tanstack/react-router";
 import { getFreshness, formatAge } from "../lib/market-utils";
 
 // Build ticker tape items from the markets actually loaded by the app.
@@ -458,13 +459,15 @@ export function Header({
                   lineHeight: 1,
                 }}
               >
-                GLOBEX
+                WORLD TICKER
               </div>
               <div style={{ fontSize: "8px", color: TEXT_SECONDARY, letterSpacing: "2px", marginTop: "2px" }}>
                 GLOBAL MARKETS
               </div>
             </div>
           </div>
+
+          <Link to="/about" title="About and market methodology" style={{ color: TEXT_SECONDARY, fontSize: 10 }}>About</Link>
 
           {/* DATA FRESHNESS */}
           {!tiny && (

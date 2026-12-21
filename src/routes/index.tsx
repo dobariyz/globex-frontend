@@ -1,14 +1,16 @@
-import { createFileRoute, ClientOnly, stripSearchParams } from "@tanstack/react-router";
+import { createFileRoute, ClientOnly, Link, stripSearchParams } from "@tanstack/react-router";
 import { lazy, Suspense, useCallback } from "react";
 
 import { MarketLoader } from "@/components/MarketLoader";
 import { marketSearchDefaults, marketSearchSchema, type MarketSearch } from "@/worldticker/search";
+import { marketPages } from "@/lib/market-pages";
 
 // Global styles carried over from the original site, in their original order.
 import "@/worldticker/index.css";
 import "@/worldticker/App.css";
 import "@/worldticker/seo.css";
 import "@/worldticker/loader.css";
+import "@/worldticker/content.css";
 
 // The market screen uses the browser directly (window size, saved watchlist, WebGL globe),
 // so it is loaded only in the browser.
@@ -16,7 +18,7 @@ const WorldTickerApp = lazy(() => import("@/worldticker/App"));
 
 const TITLE = "World Ticker – Interactive Global Stock Markets Map";
 const DESCRIPTION =
-  "Explore global stock market index moves on an interactive 3D world map or 2D grid. Filter by region and performance, and compare markets by country.";
+  "Explore world stock markets on an interactive 3D globe or 2D map. Compare country ETF proxies, market moves and regional performance.";
 const SITE_URL = "https://worldticker.netlify.app/";
 
 const STRUCTURED_DATA = {
@@ -43,8 +45,7 @@ const STRUCTURED_DATA = {
   ],
 };
 
-const NOSCRIPT_CSS =
-  ".wt-sr-only{position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;white-space:normal;padding:24px;max-width:46rem;color:#c8d8f0;font:16px/1.6 system-ui,sans-serif;text-align:left}body{background:#060c18;overflow:auto}";
+const NOSCRIPT_CSS = "body{background:#060c18;overflow:auto!important} #root{height:auto!important}";
 
 export const Route = createFileRoute("/")({
   // View, filters, search text and the selected market live in the address so a view can be shared.
@@ -85,7 +86,7 @@ function Index() {
   return (
     <>
       {/* id="root" keeps the original site's global styles applying exactly as before. */}
-      <div id="root">
+      <div id="root" className="wt-map-shell">
         <ClientOnly fallback={<MarketLoader />}>
           <Suspense fallback={<MarketLoader />}>
             <WorldTickerApp search={search} onSearchChange={onSearchChange} />
@@ -97,7 +98,7 @@ function Index() {
         <style dangerouslySetInnerHTML={{ __html: NOSCRIPT_CSS }} />
       </noscript>
 
-      <section id="about" className="wt-sr-only" aria-labelledby="about-heading">
+      <section id="about" className="wt-content" aria-labelledby="about-heading">
         <h1 id="about-heading">World Ticker – Interactive Global Stock Markets Map</h1>
         <p>
           World Ticker is a web app for exploring how stock market indices around the world are
@@ -105,7 +106,8 @@ function Index() {
           a 2D map view, shaded by that market's percentage change.
         </p>
 
-        <h2>What you can explore</h2>
+        <h2>Stock markets by country</h2>
+        <ul>{marketPages.map(p => <li key={p.slug}><Link to="/markets/$country" params={{ country: p.slug }}>{p.country} stock market</Link></li>)}</ul>
         <p>
           For each market the app shows the country, index name and symbol, the percentage change,
           the price value it receives, whether the market is open or closed, a volatility level, and
@@ -114,7 +116,7 @@ function Index() {
           markets.
         </p>
 
-        <h2>How to use it</h2>
+        <h2>How to use the world market map</h2>
         <p>
           Drag to rotate the globe and scroll or pinch to zoom. Select a marker or a shaded country
           to open its detail panel. Search by country or index name, filter by open markets, big
@@ -125,11 +127,13 @@ function Index() {
 
         <h2>Data and update timing</h2>
         <p>
-          The page requests fresh market data every 30 seconds while it is open. The "fetched" time
-          shown in the app is the time your browser last received data, not an exchange timestamp.
+          The page checks the backend every 30 seconds. Twelve Data supplies quotes, often using
+          US-listed ETF proxies. The backend rotates symbols within its credit budget during the US
+          session; saved timestamps are not necessarily exchange trade times.
           Values are shown for information only; they may be delayed, are not investment advice, and
           should be checked against an official exchange or your broker before any decision.
         </p>
+        <Link to="/about">About World Ticker and data methodology</Link>
 
         <h2>What the sentiment gauge means</h2>
         <p>

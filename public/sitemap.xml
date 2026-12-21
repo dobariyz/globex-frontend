@@ -3,4 +3,11 @@
   <url>
     <loc>https://worldticker.netlify.app/</loc>
   </url>
+  <url><loc>https://worldticker.netlify.app/about</loc></url>
+  <url><loc>https://worldticker.netlify.app/markets/united-states</loc></url>
+  <url><loc>https://worldticker.netlify.app/markets/canada</loc></url>
+  <url><loc>https://worldticker.netlify.app/markets/japan</loc></url>
+  <url><loc>https://worldticker.netlify.app/markets/united-kingdom</loc></url>
+  <url><loc>https://worldticker.netlify.app/markets/germany</loc></url>
+  <url><loc>https://worldticker.netlify.app/markets/india</loc></url>
 </urlset>
